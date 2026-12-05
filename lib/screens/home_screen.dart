@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'alert_screen.dart';
 import 'conversation_screen.dart';
+import 'parametre_screen.dart';
 import 'sign_screen.dart';
 import 'subtitles_screen.dart';
 import 'visual_screen.dart';
@@ -77,7 +78,8 @@ final List<_Feature> _features = [
     title: 'Conversation',
     navLabel: 'Voix',
     subtitle: 'Voix ⇄ Texte',
-    description: 'Parlez, SERA écrit. Écrivez, SERA lit à voix haute pour vous.',
+    description:
+        'Parlez, SERA écrit. Écrivez, SERA lit à voix haute pour vous.',
     icon: Icons.record_voice_over_rounded,
     image: 'assets/images/conversation.jpg',
     page: const ConversationScreen(),
@@ -325,8 +327,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         _TopBar(
                           onNotifications: () =>
                               _snack('Aucune nouvelle alerte'),
-                          onSettings: () =>
-                              _snack('Paramètres bientôt disponibles'),
+                          onSettings: () => Navigator.of(context)
+                              .push(_route(const ParametreScreen())),
                         ),
                       ),
 
