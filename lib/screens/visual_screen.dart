@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 class _Picto {
@@ -99,7 +99,7 @@ class _VisualScreenState extends State<VisualScreen> {
         itemBuilder: (_, i) {
           final p = _pictos[i];
           return Material(
-            color: p.color.withOpacity(.15),
+            color: p.color.withValues(alpha: .15),
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               borderRadius: BorderRadius.circular(16),

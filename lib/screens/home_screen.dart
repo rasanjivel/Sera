@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'alert_screen.dart';
@@ -69,18 +69,18 @@ const List<String> _filters = [
 ];
 
 final List<_Feature> _features = [
-  _Feature(
+  const _Feature(
     title: 'Conversation',
     navLabel: 'Voix',
     subtitle: 'Voix ⇄ Texte',
     description: 'Parlez, SERA écrit. Écrivez, SERA lit à voix haute pour vous.',
     icon: Icons.record_voice_over_rounded,
     image: 'assets/images/conversation.jpg',
-    page: const ConversationScreen(),
-    tags: const ['Voix', 'Texte'],
-    colors: const [Color(0xFF14518A), Color(0xFF2F7DB0)],
+    page: ConversationScreen(),
+    tags: ['Voix', 'Texte'],
+    colors: [Color(0xFF14518A), Color(0xFF2F7DB0)],
   ),
-  _Feature(
+  const _Feature(
     title: 'Sous-titres en direct',
     navLabel: 'Sous-titres',
     subtitle: 'Texte en direct',
@@ -88,11 +88,11 @@ final List<_Feature> _features = [
         'Les paroles autour de vous deviennent des sous-titres instantanés.',
     icon: Icons.subtitles_rounded,
     image: 'assets/images/sous-tittre.png',
-    page: const SubtitlesScreen(),
-    tags: const ['Texte', 'Voix'],
-    colors: const [Color(0xFF1B5E9A), Color(0xFF4A94C4)],
+    page: SubtitlesScreen(),
+    tags: ['Texte', 'Voix'],
+    colors: [Color(0xFF1B5E9A), Color(0xFF4A94C4)],
   ),
-  _Feature(
+  const _Feature(
     title: 'Alertes',
     navLabel: 'Alertes',
     subtitle: 'Sons → vibration',
@@ -100,11 +100,11 @@ final List<_Feature> _features = [
         'Sonnette, alarme, klaxon : SERA vous prévient par vibration et lumière.',
     icon: Icons.notifications_active_rounded,
     image: 'assets/images/alerte.jpg',
-    page: const AlertScreen(),
-    tags: const ['Alertes'],
-    colors: const [Color(0xFF0F4676), Color(0xFF2A6592)],
+    page: AlertScreen(),
+    tags: ['Alertes'],
+    colors: [Color(0xFF0F4676), Color(0xFF2A6592)],
   ),
-  _Feature(
+  const _Feature(
     title: 'Langue des signes',
     navLabel: 'Signes',
     subtitle: 'Alphabet des doigts',
@@ -112,20 +112,20 @@ final List<_Feature> _features = [
         'Apprenez l’alphabet des doigts pour épeler vos mots avec les mains.',
     icon: Icons.abc_rounded,
     image: 'assets/images/signs.jpg',
-    page: const SignScreen(),
-    tags: const ['Visuel'],
-    colors: const [Color(0xFF2A6592), Color(0xFF4F9AC4)],
+    page: SignScreen(),
+    tags: ['Visuel'],
+    colors: [Color(0xFF2A6592), Color(0xFF4F9AC4)],
   ),
-  _Feature(
+  const _Feature(
     title: 'Communication visuelle',
     navLabel: 'Visuel',
     subtitle: 'Pictogrammes',
     description: 'Exprimez-vous avec des pictogrammes quand les mots manquent.',
     icon: Icons.image_rounded,
     image: 'assets/images/comminication-vi.jpg',
-    page: const VisualScreen(),
-    tags: const ['Visuel'],
-    colors: const [Color(0xFF1A5C8E), Color(0xFF3F88B5)],
+    page: VisualScreen(),
+    tags: ['Visuel'],
+    colors: [Color(0xFF1A5C8E), Color(0xFF3F88B5)],
   ),
 ];
 

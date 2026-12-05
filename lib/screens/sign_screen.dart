@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Épellation en langue des signes (alphabet dactylologique).
 /// Ajoutez assets/signs/a.png ... z.png pour afficher les gestes ;

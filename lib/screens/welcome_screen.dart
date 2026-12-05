@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'home_screen.dart';
@@ -710,15 +710,15 @@ class _SeraBackdropState extends State<SeraBackdrop>
               ),
               Align(
                 alignment: Alignment(-0.9 + math.sin(a) * 0.25, -0.85),
-                child: _Blob(size: 220, alpha: 0.10),
+                child: const _Blob(size: 220, alpha: 0.10),
               ),
               Align(
                 alignment: Alignment(0.95 + math.cos(a) * 0.15, -0.55),
-                child: _Blob(size: 150, alpha: 0.08),
+                child: const _Blob(size: 150, alpha: 0.08),
               ),
               Align(
                 alignment: Alignment(0.2 + math.sin(a + 2) * 0.3, -0.95),
-                child: _Blob(size: 90, alpha: 0.12),
+                child: const _Blob(size: 90, alpha: 0.12),
               ),
             ],
           ),
@@ -1861,8 +1861,8 @@ class AboutScreen extends StatelessWidget {
           SeraStagger(
             animation: anim,
             index: 0,
-            child: Text.rich(
-              const TextSpan(
+            child: const Text.rich(
+              TextSpan(
                 style: TextStyle(color: kSeraInk, fontSize: 15, height: 1.55),
                 children: [
                   TextSpan(
