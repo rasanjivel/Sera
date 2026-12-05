@@ -1,8 +1,32 @@
 import 'package:flutter/material.dart';
 
-/// Épellation en langue des signes (alphabet dactylologique).
-/// Ajoutez assets/signs/a.png ... z.png pour afficher les gestes ;
-/// sans image, la lettre est affichée en grand.
+/// Modèle d'une publication vidéo en langue des signes.
+class SignPost {
+  final String author;
+  final String title;
+  final String language; // LSF, ASL, LSM...
+  final int views;
+  int likes;
+  int comments;
+  int shares;
+  bool liked;
+  final List<Color> colors;
+  final bool aiGenerated;
+
+  SignPost({
+    required this.author,
+    required this.title,
+    required this.language,
+    required this.views,
+    required this.likes,
+    required this.comments,
+    required this.shares,
+    required this.colors,
+    this.liked = false,
+    this.aiGenerated = false,
+  });
+}
+
 class SignScreen extends StatefulWidget {
   const SignScreen({super.key});
   @override
@@ -10,51 +34,385 @@ class SignScreen extends StatefulWidget {
 }
 
 class _SignScreenState extends State<SignScreen> {
-  final _ctrl = TextEditingController(text: 'bonjour');
+  final _searchCtrl = TextEditingController();
+  bool _searching = false;
+  String _query = '';
 
-  static const _map = {
-    'à': 'a', 'â': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
-    'î': 'i', 'ï': 'i', 'ô': 'o', 'ö': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u',
-    'ç': 'c',
-  };
+  final List<SignPost> _posts = [
+    SignPost(
+      author: 'Léa Martin',
+      title: 'Bonjour, je m\'appelle Léa : apprendre à se présenter',
+      language: 'LSF',
+      views: 32700,
+      likes: 1600,
+      comments: 143,
+      shares: 81,
+      colors: [Color(0xFFE8A9CF), Color(0xFF8E9BD6)],
+    ),
+    SignPost(
+      author: 'Sam Rivers',
+      title: 'Les 10 signes essentiels au restaurant',
+      language: 'ASL',
+      views: 18400,
+      likes: 940,
+      comments: 67,
+      shares: 40,
+      colors: [Color(0xFF9CC9E8), Color(0xFF6C8EDB)],
+    ),
+    SignPost(
+      author: 'Aina Rakoto',
+      title: 'Chanson signée : petits moments, grandes émotions',
+      language: 'LSM',
+      views: 54200,
+      likes: 3100,
+      comments: 320,
+      shares: 210,
+      colors: [Color(0xFFF2B8A2), Color(0xFFD97BA6)],
+      aiGenerated: true,
+    ),
+    SignPost(
+      author: 'Julien Dupont',
+      title: 'L\'alphabet dactylologique en 30 secondes',
+      language: 'LSF',
+      views: 77900,
+      likes: 5200,
+      comments: 410,
+      shares: 530,
+      colors: [Color(0xFFB7E0C2), Color(0xFF5FA8A0)],
+    ),
+  ];
 
-  List<String> _letters(String t) => t
-      .toLowerCase()
-      .split('')
-      .map((c) => _map[c] ?? c)
-      .where((c) => RegExp(r'[a-z ]').hasMatch(c))
-      .toList();
+  List<SignPost> get _filtered {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return _posts;
+    return _posts
+        .where((p) =>
+            p.title.toLowerCase().contains(q) ||
+            p.author.toLowerCase().contains(q) ||
+            p.language.toLowerCase().contains(q))
+        .toList();
+  }
+
+  String _fmt(int n) {
+    if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
+    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}k';
+    return '$n';
+  }
+
+  void _openPublishSheet() {
+    final titleCtrl = TextEditingController();
+    String lang = 'LSF';
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Publier une vidéo',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 16),
+              // TODO : brancher image_picker pour choisir une vraie vidéo.
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {},
+                child: Container(
+                  height: 120,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4F4F6),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E2E8)),
+                  ),
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.video_call_rounded, size: 40),
+                      SizedBox(height: 6),
+                      Text('Choisir une vidéo'),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: titleCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Titre',
+                  border:
+                      OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final l in ['LSF', 'ASL', 'LSM', 'BSL'])
+                    ChoiceChip(
+                      label: Text(l),
+                      selected: lang == l,
+                      onSelected: (_) => setSheet(() => lang = l),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30)),
+                  ),
+                  onPressed: () {
+                    if (titleCtrl.text.trim().isEmpty) return;
+                    setState(() {
+                      _posts.insert(
+                        0,
+                        SignPost(
+                          author: 'Moi',
+                          title: titleCtrl.text.trim(),
+                          language: lang,
+                          views: 0,
+                          likes: 0,
+                          comments: 0,
+                          shares: 0,
+                          colors: const [Color(0xFFD6B3F0), Color(0xFF8FA8E8)],
+                        ),
+                      );
+                    });
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('Publier'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final letters = _letters(_ctrl.text);
+    final posts = _filtered;
     return Scaffold(
-      appBar: AppBar(title: const Text('Langue des signes')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            TextField(
-              controller: _ctrl,
-              style: const TextStyle(fontSize: 22),
-              decoration: const InputDecoration(
-                  labelText: 'Mot ou phrase à épeler',
-                  border: OutlineInputBorder()),
-              onChanged: (_) => setState(() {}),
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        titleSpacing: 16,
+        title: _searching
+            ? TextField(
+                controller: _searchCtrl,
+                autofocus: true,
+                onChanged: (v) => setState(() => _query = v),
+                decoration: InputDecoration(
+                  hintText: 'Rechercher une vidéo, un auteur, une langue…',
+                  filled: true,
+                  fillColor: const Color(0xFFF1F1F4),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(30),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              )
+            : const Text('Signes',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26)),
+        actions: [
+          IconButton(
+            icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
+            onPressed: () => setState(() {
+              _searching = !_searching;
+              if (!_searching) {
+                _query = '';
+                _searchCtrl.clear();
+              }
+            }),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        onPressed: _openPublishSheet,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Publier'),
+      ),
+      body: posts.isEmpty
+          ? const Center(child: Text('Aucune vidéo trouvée'))
+          : PageView.builder(
+              scrollDirection: Axis.vertical,
+              controller: PageController(viewportFraction: 0.92),
+              itemCount: posts.length,
+              itemBuilder: (_, i) => _PostCard(
+                post: posts[i],
+                fmt: _fmt,
+                onLike: () => setState(() {
+                  final p = posts[i];
+                  p.liked = !p.liked;
+                  p.likes += p.liked ? 1 : -1;
+                }),
+              ),
             ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+    );
+  }
+}
+
+class _PostCard extends StatelessWidget {
+  final SignPost post;
+  final String Function(int) fmt;
+  final VoidCallback onLike;
+  const _PostCard(
+      {required this.post, required this.fmt, required this.onLike});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 88),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Zone vidéo (remplacer par VideoPlayer(controller) si besoin)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: post.colors,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: const Center(
+                child: Icon(Icons.sign_language_rounded,
+                    size: 120, color: Colors.white70),
+              ),
+            ),
+            // Dégradé sombre en bas pour la lisibilité
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Colors.transparent, Color(0xCC000000)],
+                  begin: Alignment.center,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+            ),
+            // Auteur
+            Positioned(
+              top: 14,
+              left: 14,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+                decoration: BoxDecoration(
+                  color: Colors.black26,
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Row(
                   children: [
-                    for (final l in letters)
-                      l == ' '
-                          ? const SizedBox(width: 30, height: 120)
-                          : _LetterCard(l),
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: Colors.white,
+                      child: Text(post.author[0],
+                          style: const TextStyle(
+                              color: Colors.black, fontWeight: FontWeight.w800)),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(post.author,
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w600)),
                   ],
                 ),
+              ),
+            ),
+            // Infos + actions
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(post.title,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          height: 1.25)),
+                  const SizedBox(height: 6),
+                  Text('Langue : ${post.language}',
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 12)),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        if (post.aiGenerated)
+                          const _Pill(Icons.auto_awesome, 'Généré par IA'),
+                        _Pill(Icons.play_arrow_rounded, fmt(post.views)),
+                        _Pill(Icons.sign_language_rounded, post.language),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: GestureDetector(
+                          onTap: onLike,
+                          child: Container(
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  post.liked
+                                      ? Icons.favorite_rounded
+                                      : Icons.thumb_up_alt_outlined,
+                                  size: 18,
+                                  color: post.liked ? Colors.red : Colors.black,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(post.liked ? 'Aimé' : 'Like',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          flex: 2,
+                          child: _CountBtn(
+                              Icons.chat_bubble_outline, fmt(post.comments))),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          flex: 2,
+                          child: _CountBtn(Icons.share_outlined,
+                              fmt(post.shares))),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
@@ -64,39 +422,54 @@ class _SignScreenState extends State<SignScreen> {
   }
 }
 
-class _LetterCard extends StatelessWidget {
-  final String letter;
-  const _LetterCard(this.letter);
+class _Pill extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _Pill(this.icon, this.text);
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     return Container(
-      width: 90,
-      height: 120,
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: cs.primaryContainer,
-        borderRadius: BorderRadius.circular(14),
+        color: Colors.white24,
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Image.asset(
-                'assets/signs/$letter.png',
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Center(
-                  child: Icon(Icons.sign_language_rounded,
-                      size: 44, color: cs.primary),
-                ),
-              ),
-            ),
-          ),
-          Text(letter.toUpperCase(),
-              style:
-                  const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
+          Icon(icon, size: 14, color: Colors.white),
+          const SizedBox(width: 4),
+          Text(text,
+              style: const TextStyle(color: Colors.white, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+class _CountBtn extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _CountBtn(this.icon, this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 46,
+      decoration: BoxDecoration(
+        color: Colors.black38,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Colors.white54),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 18, color: Colors.white),
+          const SizedBox(width: 6),
+          Text(text,
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.w600)),
         ],
       ),
     );
