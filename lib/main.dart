@@ -21,6 +21,7 @@ class SeraApp extends StatelessWidget {
         useMaterial3: true,
         colorSchemeSeed: _kSeedColor,
         scaffoldBackgroundColor: const Color(0xFFF8F7F5),
+        fontFamily: 'sans-serif',
       ),
       home: const SeraEntry(),
     );

@@ -15,6 +15,8 @@ dependencies:
   vibration: ^2.0.0
   noise_meter: ^5.0.2
   wakelock_plus: ^1.2.8
+  google_fonts: ^6.2.1
+  url_launcher: ^6.3.3
 
   material_ui: any
 dev_dependencies:
@@ -26,4 +28,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
-

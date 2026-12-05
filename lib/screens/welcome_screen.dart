@@ -2,14 +2,14 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'home_screen.dart';
 
-const String kLogoAsset = 'assets/images/logo_S.jpg';
+const String kLogoAsset = 'assets/images/logo_S.png';
 const String kHeroImageAsset = 'assets/images/about_image.png';
 
 const Color _kBlueDeep = Color(0xFF2A6592);
-const Color _kBlueSera = Color(0xFF86B1C6);
 const Color _kPaper = Color(0xFFFFFFFF);
 const Color _kInk = Color(0xFF111111);
 
@@ -40,6 +40,17 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   late final AnimationController _timeline;
   late final AnimationController _loop;
 
+  // Chronologie (0 → 1 sur 4,8 s)
+  late final _logoIn = _iv(0.00, 0.25); // splash : logo apparaît
+  late final _move = _iv(0.40, 0.70, Curves.easeInOutCubic); // transition
+  late final _imgFade = _iv(0.55, 0.80);
+  late final _imgScale = Tween<double>(begin: 0.55, end: 1.0)
+      .animate(_iv(0.55, 0.90, Curves.easeOutBack));
+  late final _headIn = _iv(0.66, 0.90);
+  late final _btn1In = _iv(0.74, 0.95);
+  late final _btn2In = _iv(0.80, 0.98);
+  late final _termsIn = _iv(0.88, 1.00);
+
   @override
   void initState() {
     super.initState();
@@ -61,7 +72,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 
   Animation<double> _iv(double s, double e, [Curve c = Curves.easeOutCubic]) =>
-      CurvedAnimation(parent: _timeline, curve: Interval(s, e, curve: c));
+      _timeline.drive(CurveTween(curve: Interval(s, e, curve: c)));
 
   void _snack(String text) {
     ScaffoldMessenger.of(context)
@@ -77,18 +88,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final safeTop = MediaQuery.of(context).padding.top;
-
-    // Chronologie (0 → 1 sur 4,8 s)
-    final logoIn = _iv(0.00, 0.25); //          splash : logo apparaît
-    final move = _iv(0.40, 0.70, Curves.easeInOutCubic); // transition
-    final imgFade = _iv(0.55, 0.80);
-    final imgScale = _iv(0.55, 0.90, Curves.easeOutBack);
-    final headIn = _iv(0.66, 0.90);
-    final btn1In = _iv(0.74, 0.95);
-    final btn2In = _iv(0.80, 0.98);
-    final termsIn = _iv(0.88, 1.00);
+    final size = MediaQuery.sizeOf(context);
+    final safeTop = MediaQuery.paddingOf(context).top;
 
     const logoH = 56.0;
     const logoStartY = 0.0;
@@ -103,9 +104,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           children: [
             // --- DÉGRADÉ : plein écran (splash) → moitié haute (accueil) ---
             AnimatedBuilder(
-              animation: move,
+              animation: _move,
               builder: (context, _) {
-                final p = move.value;
+                final p = _move.value;
                 double l(double a, double b) => a + (b - a) * p;
                 return DecoratedBox(
                   decoration: BoxDecoration(
@@ -161,11 +162,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                       );
                                       return Center(
                                         child: FadeTransition(
-                                          opacity: imgFade,
+                                          opacity: _imgFade,
                                           child: ScaleTransition(
-                                            scale: Tween<double>(
-                                                    begin: 0.55, end: 1.0)
-                                                .animate(imgScale),
+                                            scale: _imgScale,
                                             child:
                                                 _HeroSlot(size: s, loop: _loop),
                                           ),
@@ -177,7 +176,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
                                 // ► TITRE
                                 _Reveal(
-                                  animation: headIn,
+                                  animation: _headIn,
                                   offset: const Offset(0, 0.35),
                                   child: const Column(
                                     children: [
@@ -192,26 +191,24 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
                                 // ► BOUTONS
                                 _Reveal(
-                                  animation: btn1In,
+                                  animation: _btn1In,
                                   offset: const Offset(0, 0.8),
                                   child: _BigButton(
                                     label: 'Toro-lanana',
                                     background: _kInk,
                                     foreground: Colors.white,
-                                    icon: Icons.menu_book_rounded,
                                     onTap: widget.onToroLanana ??
                                         () => _snack('Toro-lanana'),
                                   ),
                                 ),
                                 const SizedBox(height: 12),
                                 _Reveal(
-                                  animation: btn2In,
+                                  animation: _btn2In,
                                   offset: const Offset(0, 0.8),
                                   child: _BigButton(
                                     label: 'Mamoròna kaonty',
                                     background: _kBlueDeep,
                                     foreground: Colors.white,
-                                    icon: Icons.person_add_alt_1_rounded,
                                     onTap: widget.onInscription ??
                                         () => Navigator.of(context).push(
                                             seraRoute(const SignUpScreen())),
@@ -219,13 +216,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                 ),
                                 const SizedBox(height: 12),
                                 _Reveal(
-                                  animation: btn2In,
+                                  animation: _btn2In,
                                   offset: const Offset(0, 0.8),
                                   child: _BigButton(
                                     label: 'Efa manana kaonty aho',
                                     background: const Color(0xFFEDEDEF),
                                     foreground: _kInk,
-                                    icon: Icons.login_rounded,
                                     onTap: widget.onMiditra ??
                                         () => _snack('Miditra'),
                                   ),
@@ -234,7 +230,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
                                 // ► MENTIONS
                                 FadeTransition(
-                                  opacity: termsIn,
+                                  opacity: _termsIn,
                                   child: GestureDetector(
                                     onTap: widget.onTerms,
                                     child: const Padding(
@@ -256,7 +252,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                 ),
                                 const SizedBox(height: 6),
                                 FadeTransition(
-                                  opacity: termsIn,
+                                  opacity: _termsIn,
                                   child: const Text(
                                     'Tsy mbola manana kaonty ve ianao? '
                                     'Mamoròna kaonty vaovao.',
@@ -282,17 +278,17 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
             // --- LOGO : centré (splash) → en haut (accueil) ---
             AnimatedBuilder(
-              animation: Listenable.merge([logoIn, move]),
+              animation: Listenable.merge([_logoIn, _move]),
               builder: (context, child) {
-                final p = move.value;
+                final p = _move.value;
                 final y = logoStartY + (logoEndY - logoStartY) * p;
                 final scale = 1.45 - 0.45 * p;
                 return Align(
                   alignment: Alignment(0, y),
                   child: Opacity(
-                    opacity: logoIn.value.clamp(0.0, 1.0),
+                    opacity: _logoIn.value.clamp(0.0, 1.0),
                     child: Transform.scale(
-                      scale: scale * (0.85 + 0.15 * logoIn.value),
+                      scale: scale * (0.85 + 0.15 * _logoIn.value),
                       child: child,
                     ),
                   ),
@@ -321,24 +317,17 @@ class _Brand extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // ► EMPLACEMENT DU LOGO
-        Container(
+        Image.asset(
+          kLogoAsset,
           width: height,
           height: height,
-          padding: EdgeInsets.all(height * 0.13),
-          decoration: const BoxDecoration(
+          fit: BoxFit.contain,
+          color: Colors.white,
+          colorBlendMode: BlendMode.srcIn,
+          errorBuilder: (_, __, ___) => Icon(
+            Icons.image_not_supported_outlined,
             color: Colors.white,
-            shape: BoxShape.circle,
-          ),
-          child: ClipOval(
-            child: Image.asset(
-              kLogoAsset,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.image_not_supported_outlined,
-                color: _kBlueDeep,
-              ),
-            ),
+            size: height * 0.7,
           ),
         ),
         const SizedBox(width: 12),
@@ -348,7 +337,8 @@ class _Brand extends StatelessWidget {
             color: Colors.white,
             fontSize: 28,
             fontWeight: FontWeight.w800,
-            letterSpacing: 2,
+            letterSpacing: 2.8,
+            fontFamily: 'sans-serif',
           ),
         ),
       ],
@@ -438,12 +428,12 @@ class _HeadlineLine extends StatelessWidget {
         text,
         maxLines: 1,
         textAlign: TextAlign.center,
-        style: const TextStyle(
+        style: GoogleFonts.manrope(
           color: _kInk,
           fontSize: 28,
-          fontWeight: FontWeight.w800,
-          height: 1.2,
-          letterSpacing: -0.6,
+          fontWeight: FontWeight.w700,
+          height: 1.15,
+          letterSpacing: -0.5,
         ),
       ),
     );
@@ -456,18 +446,16 @@ class _BigButton extends StatelessWidget {
     required this.background,
     required this.foreground,
     required this.onTap,
-    this.icon,
   });
 
   final String label;
   final Color background;
   final Color foreground;
   final VoidCallback onTap;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return _PressScale(
+    return SeraPressScale(
       onTap: onTap,
       child: Container(
         width: double.infinity,
@@ -483,27 +471,17 @@ class _BigButton extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, color: foreground, size: 21),
-              const SizedBox(width: 10),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: foreground,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );
@@ -534,46 +512,11 @@ class _Reveal extends StatelessWidget {
   }
 }
 
-class _PressScale extends StatefulWidget {
-  const _PressScale({required this.child, required this.onTap});
-
-  final Widget child;
-  final VoidCallback onTap;
-
-  @override
-  State<_PressScale> createState() => _PressScaleState();
-}
-
-class _PressScaleState extends State<_PressScale> {
-  bool _pressed = false;
-
-  void _set(bool v) {
-    if (_pressed != v) setState(() => _pressed = v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _set(true),
-      onTapUp: (_) => _set(false),
-      onTapCancel: () => _set(false),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _pressed ? 0.96 : 1.0,
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOut,
-        child: widget.child,
-      ),
-    );
-  }
-}
-
 // ===========================================================================
 // sera_ui
 // ===========================================================================
 
-const String kSeraLogoAsset = 'assets/images/logo_S.jpg';
+const String kSeraLogoAsset = 'assets/images/logo_S.png';
 
 const Color kSeraBlueDark = Color(0xFF14518A);
 const Color kSeraBlueDeep = Color(0xFF2A6592);
@@ -643,9 +586,8 @@ class SeraStagger extends StatelessWidget {
   Widget build(BuildContext context) {
     final begin = (0.28 + index * 0.07).clamp(0.0, 0.8);
     final end = (begin + 0.32).clamp(0.0, 1.0);
-    final a = CurvedAnimation(
-      parent: animation,
-      curve: Interval(begin, end, curve: Curves.easeOutCubic),
+    final a = animation.drive(
+      CurveTween(curve: Interval(begin, end, curve: Curves.easeOutCubic)),
     );
     return FadeTransition(
       opacity: a,
@@ -759,24 +701,17 @@ class SeraBrandMini extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
+        Image.asset(
+          kSeraLogoAsset,
           width: 36,
           height: 36,
-          padding: const EdgeInsets.all(5),
-          decoration: const BoxDecoration(
+          fit: BoxFit.contain,
+          color: Colors.white,
+          colorBlendMode: BlendMode.srcIn,
+          errorBuilder: (_, __, ___) => const Icon(
+            Icons.image_not_supported_outlined,
+            size: 24,
             color: Colors.white,
-            shape: BoxShape.circle,
-          ),
-          child: ClipOval(
-            child: Image.asset(
-              kSeraLogoAsset,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.image_not_supported_outlined,
-                size: 18,
-                color: kSeraBlueDeep,
-              ),
-            ),
           ),
         ),
         const SizedBox(width: 10),
@@ -786,7 +721,8 @@ class SeraBrandMini extends StatelessWidget {
             color: Colors.white,
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            letterSpacing: 2,
+            letterSpacing: 2.6,
+            fontFamily: 'sans-serif',
           ),
         ),
       ],
@@ -825,6 +761,9 @@ class _SeraAuthShellState extends State<SeraAuthShell>
     with SingleTickerProviderStateMixin {
   late final AnimationController _in;
 
+  late final _headIn = _iv(0.0, 0.45);
+  late final _sheetIn = _iv(0.10, 0.60);
+
   @override
   void initState() {
     super.initState();
@@ -841,20 +780,18 @@ class _SeraAuthShellState extends State<SeraAuthShell>
   }
 
   Animation<double> _iv(double s, double e, [Curve c = Curves.easeOutCubic]) =>
-      CurvedAnimation(parent: _in, curve: Interval(s, e, curve: c));
+      _in.drive(CurveTween(curve: Interval(s, e, curve: c)));
 
   @override
   Widget build(BuildContext context) {
-    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
-    final headIn = _iv(0.0, 0.45);
-    final sheetIn = _iv(0.10, 0.60);
-    final bottomPad = MediaQuery.of(context).padding.bottom;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
 
     final header = FadeTransition(
-      opacity: headIn,
+      opacity: _headIn,
       child: SlideTransition(
         position: Tween<Offset>(begin: const Offset(0, -0.2), end: Offset.zero)
-            .animate(headIn),
+            .animate(_headIn),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 6, 24, 22),
           child: Stack(
@@ -948,12 +885,12 @@ class _SeraAuthShellState extends State<SeraAuthShell>
                         constraints: const BoxConstraints(maxWidth: 520),
                         child: SizedBox.expand(
                           child: FadeTransition(
-                            opacity: sheetIn,
+                            opacity: _sheetIn,
                             child: SlideTransition(
                               position: Tween<Offset>(
                                 begin: const Offset(0, 0.22),
                                 end: Offset.zero,
-                              ).animate(sheetIn),
+                              ).animate(_sheetIn),
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: Colors.white,
@@ -1287,6 +1224,19 @@ class SeraSwitchLink extends StatelessWidget {
   }
 }
 
+// ---------------------------------------------------------------------------
+// VALIDATION (connexion et inscription)
+// ---------------------------------------------------------------------------
+
+String? _validateEmail(String? v) {
+  final t = (v ?? '').trim();
+  if (t.isEmpty) return 'Ampidiro ny adiresy mailakao.';
+  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) {
+    return 'Adiresy mailaka tsy mety.';
+  }
+  return null;
+}
+
 // ===========================================================================
 // login_screen
 // ===========================================================================
@@ -1315,15 +1265,6 @@ class _LoginScreenState extends State<LoginScreen> {
     _email.dispose();
     _password.dispose();
     super.dispose();
-  }
-
-  String? _validateEmail(String? v) {
-    final t = (v ?? '').trim();
-    if (t.isEmpty) return 'Ampidiro ny adiresy mailakao.';
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) {
-      return 'Adiresy mailaka tsy mety.';
-    }
-    return null;
   }
 
   String? _validatePassword(String? v) {
@@ -1498,15 +1439,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   String? _validateName(String? v) {
     if ((v ?? '').trim().length < 2) return 'Ampidiro ny anaranao.';
-    return null;
-  }
-
-  String? _validateEmail(String? v) {
-    final t = (v ?? '').trim();
-    if (t.isEmpty) return 'Ampidiro ny adiresy mailakao.';
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) {
-      return 'Adiresy mailaka tsy mety.';
-    }
     return null;
   }
 
