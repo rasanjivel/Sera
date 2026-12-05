@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'sera_ui.dart';
+import 'signup_screen.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key, this.onSuccess, this.onSignUp});
+
+  /// Appelé après une connexion réussie (ex. aller à l'accueil).
+  final VoidCallback? onSuccess;
+
+  /// Par défaut : ouvre la page d'inscription.
+  final VoidCallback? onSignUp;
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _form = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  String? _validateEmail(String? v) {
+    final t = (v ?? '').trim();
+    if (t.isEmpty) return 'Ampidiro ny adiresy mailakao.';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) {
+      return 'Adiresy mailaka tsy mety.';
+    }
+    return null;
+  }
+
+  String? _validatePassword(String? v) {
+    if ((v ?? '').isEmpty) return 'Ampidiro ny teny miafinao.';
+    if (v!.length < 6) return 'Farafahakeliny 6 ny isan’ny litera.';
+    return null;
+  }
+
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
+    if (!(_form.currentState?.validate() ?? false)) {
+      HapticFeedback.mediumImpact();
+      return;
+    }
+    HapticFeedback.lightImpact();
+    setState(() => _loading = true);
+
+    // TODO : remplacer par l'appel réel à l'API d'authentification.
+    await Future<void>.delayed(const Duration(milliseconds: 1400));
+
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (widget.onSuccess != null) {
+      widget.onSuccess!();
+    } else {
+      seraSnack(context, 'Tafiditra soa aman-tsara!');
+    }
+  }
+
+  void _goSignUp() {
+    if (widget.onSignUp != null) {
+      widget.onSignUp!();
+    } else {
+      Navigator.of(context).pushReplacement(seraRoute(const SignUpScreen()));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SeraAuthShell(
+      title: 'Miditra',
+      subtitle: 'Tonga soa indray! Midira amin’ny kaontinao mba hanohizana.',
+      builder: (context, anim) => Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SeraStagger(
+              animation: anim,
+              index: 0,
+              child: SeraField(
+                label: 'Adiresy mailaka',
+                hint: 'anarana@mailaka.com',
+                icon: Icons.mail_outline_rounded,
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                validator: _validateEmail,
+              ),
+            ),
+            const SizedBox(height: 16),
+            SeraStagger(
+              animation: anim,
+              index: 1,
+              child: SeraField(
+                label: 'Teny miafina',
+                hint: '••••••••',
+                icon: Icons.lock_outline_rounded,
+                controller: _password,
+                obscure: true,
+                textInputAction: TextInputAction.done,
+                validator: _validatePassword,
+                onSubmitted: (_) => _submit(),
+              ),
+            ),
+            SeraStagger(
+              animation: anim,
+              index: 2,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => seraSnack(
+                    context,
+                    'Fanavaozana ny teny miafina: tsy ho ela.',
+                  ),
+                  child: const Text(
+                    'Hadino ny teny miafina?',
+                    style: TextStyle(
+                      color: kSeraBlueDeep,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SeraStagger(
+              animation: anim,
+              index: 3,
+              child: SeraButton(
+                label: 'Miditra',
+                loading: _loading,
+                onTap: _submit,
+              ),
+            ),
+            const SizedBox(height: 18),
+            SeraStagger(
+              animation: anim,
+              index: 4,
+              child: SeraSwitchLink(
+                question: 'Tsy mbola manana kaonty ve ianao?',
+                action: 'Mamoròna kaonty vaovao',
+                onTap: _goSignUp,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
