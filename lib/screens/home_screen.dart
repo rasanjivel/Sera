@@ -14,7 +14,11 @@ import 'visual_screen.dart';
 // STYLE
 // ---------------------------------------------------------------------------
 
-const String _kLogo = 'assets/images/logo_S.jpg';
+/// Logo sans fond (PNG transparent).
+const String _kLogo = 'assets/images/logo_S.png';
+
+/// Ancien logo, affiché tant que le PNG n'est pas ajouté au projet.
+const String _kLogoFallback = 'assets/images/logo_S.jpg';
 
 const Color _kBlueDark = Color(0xFF14518A);
 const Color _kBlueDeep = Color(0xFF2A6592);
@@ -318,19 +322,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       // ► BARRE DU HAUT
                       _reveal(
                         _topIn,
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                          child: Row(
-                            children: [
-                              const _BrandMini(),
-                              const Spacer(),
-                              _CircleBtn(
-                                icon: Icons.notifications_none_rounded,
-                                dot: true,
-                                onTap: () => _snack('Aucune nouvelle alerte'),
-                              ),
-                            ],
-                          ),
+                        _TopBar(
+                          onNotifications: () =>
+                              _snack('Aucune nouvelle alerte'),
+                          onSettings: () =>
+                              _snack('Paramètres bientôt disponibles'),
                         ),
                       ),
 
@@ -552,6 +548,38 @@ class _SoftBackdrop extends StatelessWidget {
 // BARRE DU HAUT
 // ---------------------------------------------------------------------------
 
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.onNotifications, required this.onSettings});
+
+  final VoidCallback onNotifications;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      child: Row(
+        children: [
+          const _BrandMini(),
+          const Spacer(),
+          _CircleBtn(
+            icon: Icons.notifications_none_rounded,
+            label: 'Notifications',
+            dot: true,
+            onTap: onNotifications,
+          ),
+          const SizedBox(width: 10),
+          _CircleBtn(
+            icon: Icons.settings_outlined,
+            label: 'Paramètres',
+            onTap: onSettings,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BrandMini extends StatelessWidget {
   const _BrandMini();
 
@@ -560,24 +588,20 @@ class _BrandMini extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 28,
-          height: 28,
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: _kLine),
-          ),
-          child: ClipOval(
-            child: Image.asset(
-              _kLogo,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.hearing_rounded,
-                size: 14,
-                color: _kBlueDeep,
-              ),
+        Image.asset(
+          _kLogo,
+          width: 36,
+          height: 36,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Image.asset(
+            _kLogoFallback,
+            width: 36,
+            height: 36,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(
+              Icons.hearing_rounded,
+              size: 24,
+              color: _kBlueDeep,
             ),
           ),
         ),
@@ -599,45 +623,52 @@ class _BrandMini extends StatelessWidget {
 class _CircleBtn extends StatelessWidget {
   const _CircleBtn({
     required this.icon,
+    required this.label,
     required this.onTap,
     this.dot = false,
   });
 
   final IconData icon;
+
+  /// Nom du bouton (info-bulle et lecteurs d'écran).
+  final String label;
   final VoidCallback onTap;
   final bool dot;
 
   @override
   Widget build(BuildContext context) {
-    return _Press(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.9),
-          border: Border.all(color: _kLine),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Icon(icon, size: 20, color: _kInk),
-            if (dot)
-              Positioned(
-                top: 11,
-                right: 12,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: _kBlueDeep,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.5),
+    return Tooltip(
+      message: label,
+      child: _Press(
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: 0.9),
+            border: Border.all(color: _kLine),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(icon, size: 20, color: _kInk),
+              if (dot)
+                Positioned(
+                  top: 11,
+                  right: 12,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: _kBlueDeep,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
