@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 const _ink = Color(0xFF111827);
 const _grey = Color(0xFF6B7280);
 const _blue = Color(0xFF2F54EB);
-const _hl = Color(0xFFEAF1FF); // surbrillance au toucher (comme sur la maquette)
+const _hl =
+    Color(0xFFEAF1FF); // surbrillance au toucher (comme sur la maquette)
 
 class _Item {
   final IconData icon;
@@ -146,7 +147,8 @@ class _ParametreScreenState extends State<ParametreScreen> {
                     AnimatedDefaultTextStyle(
                       duration: const Duration(milliseconds: 150),
                       style: TextStyle(fontSize: 16 * v, color: _ink),
-                      child: const Text('Exemple : Bonjour, comment allez-vous ?'),
+                      child:
+                          const Text('Exemple : Bonjour, comment allez-vous ?'),
                     ),
                   ],
                   Slider(
@@ -184,7 +186,8 @@ class _ParametreScreenState extends State<ParametreScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Annuler')),
           FilledButton(
               style: FilledButton.styleFrom(backgroundColor: _blue),
               onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
@@ -215,7 +218,9 @@ class _ParametreScreenState extends State<ParametreScreen> {
               children: [
                 const Text('Contacts d\'urgence',
                     style: TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w700, color: _ink)),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: _ink)),
                 const SizedBox(height: 8),
                 for (var i = 0; i < _contacts.length; i++)
                   ListTile(
@@ -284,8 +289,10 @@ class _ParametreScreenState extends State<ParametreScreen> {
               onToggle: (v) => setState(() => _vibration = v)),
           _Item(Icons.tune, 'Intensité de vibration',
               value: _vibIntensity,
-              onTap: () => _pick('Intensité de vibration',
-                  ['Faible', 'Moyenne', 'Forte'], _vibIntensity,
+              onTap: () => _pick(
+                  'Intensité de vibration',
+                  ['Faible', 'Moyenne', 'Forte'],
+                  _vibIntensity,
                   (v) => _vibIntensity = v)),
           _Item(Icons.flashlight_on_outlined, 'Flash lumineux',
               toggle: _flash, onToggle: (v) => setState(() => _flash = v)),
@@ -320,17 +327,24 @@ class _ParametreScreenState extends State<ParametreScreen> {
         'Communication': [
           _Item(Icons.language, 'Langue de l\'application',
               value: _lang,
-              onTap: () => _pick('Langue de l\'application',
-                  ['Français', 'Malagasy', 'English'], _lang, (v) => _lang = v)),
+              onTap: () => _pick(
+                  'Langue de l\'application',
+                  ['Français', 'Malagasy', 'English'],
+                  _lang,
+                  (v) => _lang = v)),
           _Item(Icons.translate, 'Traduction affichée',
               value: _transLang,
-              onTap: () => _pick('Traduction affichée',
-                  ['Malagasy', 'English', 'Aucune'], _transLang,
+              onTap: () => _pick(
+                  'Traduction affichée',
+                  ['Malagasy', 'English', 'Aucune'],
+                  _transLang,
                   (v) => _transLang = v)),
           _Item(Icons.sign_language, 'Langue des signes',
               value: _signLang,
-              onTap: () => _pick('Langue des signes',
-                  ['LSF', 'LSM', 'ASL', 'BSL'], _signLang,
+              onTap: () => _pick(
+                  'Langue des signes',
+                  ['LSF', 'LSM', 'ASL', 'BSL'],
+                  _signLang,
                   (v) => _signLang = v)),
           _Item(Icons.record_voice_over, 'Lecture vocale',
               toggle: _voiceOn, onToggle: (v) => setState(() => _voiceOn = v)),
@@ -352,6 +366,35 @@ class _ParametreScreenState extends State<ParametreScreen> {
           _Item(Icons.sos, 'Message d\'urgence', onTap: _editMessage),
         ],
       };
+
+  Future<void> _confirmLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Se déconnecter ?'),
+        content: const Text(
+          'Vous serez redirigé vers l’écran de bienvenue.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Se déconnecter'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -402,25 +445,57 @@ class _ParametreScreenState extends State<ParametreScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: sections.isEmpty
-          ? const Center(
-              child: Text('Aucun réglage trouvé', style: TextStyle(color: _grey)))
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              children: [
-                for (final e in sections.entries) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 16, 0, 10),
-                    child: Text(e.key,
-                        style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: _ink)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          if (sections.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 80),
+              child: Center(
+                child: Text(
+                  'Aucun réglage trouvé',
+                  style: TextStyle(color: _grey),
+                ),
+              ),
+            )
+          else
+            for (final e in sections.entries) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 16, 0, 10),
+                child: Text(e.key,
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: _ink)),
+              ),
+              _Card(items: e.value),
+            ],
+          const SizedBox(height: 24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: _confirmLogout,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFDC2626),
+                  backgroundColor: const Color(0xFFFFF7F7),
+                  side: const BorderSide(color: Color(0xFFFECACA)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  _Card(items: e.value),
-                ],
-              ],
+                ),
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text(
+                  'Se déconnecter',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
+          ),
+        ],
+      ),
     );
   }
 }

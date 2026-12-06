@@ -3,8 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-
 import 'home_screen.dart';
+import 'package:sera/screens/home_screen.dart';
+
 
 const String kLogoAsset = 'assets/images/logo_S.png';
 const String kHeroImageAsset = 'assets/images/about_image.png';

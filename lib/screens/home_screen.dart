@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -6,9 +6,10 @@ import 'package:flutter/services.dart';
 
 import 'alert_screen.dart';
 import 'conversation_screen.dart';
+import 'notification_screen.dart';
 import 'parametre_screen.dart';
 import 'sign_screen.dart';
-import 'subtitles_screen.dart';
+import 'subtitles_screen.dart' as subtitles;
 import 'visual_screen.dart';
 
 // ---------------------------------------------------------------------------
@@ -94,7 +95,7 @@ final List<_Feature> _features = [
         'Les paroles autour de vous deviennent des sous-titres instantanés.',
     icon: Icons.subtitles_rounded,
     image: 'assets/images/sous-tittre.png',
-    page: const SubtitlesScreen(),
+    page: const subtitles.HomeScreen(),
     tags: const ['Texte', 'Voix'],
     colors: const [Color(0xFF1B5E9A), Color(0xFF4A94C4)],
   ),
@@ -267,18 +268,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     setState(() => _filter = f);
   }
 
-  void _snack(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(milliseconds: 1400),
-        ),
-      );
-  }
-
   Widget _chips() {
     return SizedBox(
       height: 42,
@@ -325,8 +314,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       _reveal(
                         _topIn,
                         _TopBar(
-                          onNotifications: () =>
-                              _snack('Aucune nouvelle alerte'),
+                          onNotifications: () => Navigator.of(context)
+                              .push(_route(const NotificationScreen())),
                           onSettings: () => Navigator.of(context)
                               .push(_route(const ParametreScreen())),
                         ),
