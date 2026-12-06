@@ -15,6 +15,7 @@ import '../routes/api/subtitles.dart' as api_subtitles;
 import '../routes/api/signs_interaction.dart' as api_signs_interaction;
 import '../routes/api/signs_comments.dart' as api_signs_comments;
 import '../routes/api/signs.dart' as api_signs;
+import '../routes/api/sign_upload.dart' as api_sign_upload;
 import '../routes/api/settings.dart' as api_settings;
 import '../routes/api/notifications.dart' as api_notifications;
 import '../routes/api/health.dart' as api_health;
@@ -33,7 +34,7 @@ import '../routes/api/auth/forgot_password.dart' as api_auth_forgot_password;
 
 void main() async {
   final address = InternetAddress.tryParse('') ?? InternetAddress.anyIPv6;
-  final port = int.tryParse(Platform.environment['PORT'] ?? '9000') ?? 9000;
+  final port = int.tryParse(Platform.environment['PORT'] ?? '8080') ?? 8080;
   hotReload(() => createServer(address, port));
 }
 
@@ -61,7 +62,7 @@ Handler buildApiAuthHandler() {
 Handler buildApiHandler() {
   final pipeline = const Pipeline();
   final router = Router()
-    ..all('/about', (context) => api_about.onRequest(context,))..all('/alerts', (context) => api_alerts.onRequest(context,))..all('/contacts', (context) => api_contacts.onRequest(context,))..all('/conversations', (context) => api_conversations.onRequest(context,))..all('/favorites', (context) => api_favorites.onRequest(context,))..all('/features', (context) => api_features.onRequest(context,))..all('/health', (context) => api_health.onRequest(context,))..all('/notifications', (context) => api_notifications.onRequest(context,))..all('/settings', (context) => api_settings.onRequest(context,))..all('/signs', (context) => api_signs.onRequest(context,))..all('/signs_comments', (context) => api_signs_comments.onRequest(context,))..all('/signs_interaction', (context) => api_signs_interaction.onRequest(context,))..all('/subtitles', (context) => api_subtitles.onRequest(context,))..all('/subtitles_saved', (context) => api_subtitles_saved.onRequest(context,))..all('/subtitles_videos', (context) => api_subtitles_videos.onRequest(context,))..all('/videos_discover', (context) => api_videos_discover.onRequest(context,))..all('/visual', (context) => api_visual.onRequest(context,));
+    ..all('/about', (context) => api_about.onRequest(context,))..all('/alerts', (context) => api_alerts.onRequest(context,))..all('/contacts', (context) => api_contacts.onRequest(context,))..all('/conversations', (context) => api_conversations.onRequest(context,))..all('/favorites', (context) => api_favorites.onRequest(context,))..all('/features', (context) => api_features.onRequest(context,))..all('/health', (context) => api_health.onRequest(context,))..all('/notifications', (context) => api_notifications.onRequest(context,))..all('/settings', (context) => api_settings.onRequest(context,))..all('/sign_upload', (context) => api_sign_upload.onRequest(context,))..all('/signs', (context) => api_signs.onRequest(context,))..all('/signs_comments', (context) => api_signs_comments.onRequest(context,))..all('/signs_interaction', (context) => api_signs_interaction.onRequest(context,))..all('/subtitles', (context) => api_subtitles.onRequest(context,))..all('/subtitles_saved', (context) => api_subtitles_saved.onRequest(context,))..all('/subtitles_videos', (context) => api_subtitles_videos.onRequest(context,))..all('/videos_discover', (context) => api_videos_discover.onRequest(context,))..all('/visual', (context) => api_visual.onRequest(context,));
   return pipeline.addHandler(router);
 }
 

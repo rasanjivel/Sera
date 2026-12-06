@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
@@ -148,6 +151,8 @@ class _SignScreenState extends State<SignScreen> {
   void _openPublishSheet() {
     final titleCtrl = TextEditingController();
     String lang = 'LSF';
+    XFile? selectedVideo;
+    XFile? selectedThumbnail;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -165,10 +170,20 @@ class _SignScreenState extends State<SignScreen> {
               const Text('Publier une vidéo',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 16),
-              // TODO : brancher image_picker pour choisir une vraie vidéo.
               InkWell(
                 borderRadius: BorderRadius.circular(16),
-                onTap: () {},
+                onTap: () async {
+                  const group = XTypeGroup(
+                    label: 'Vidéos',
+                    extensions: ['mp4', 'webm', 'mov', 'm4v', 'ogg', 'ogv'],
+                  );
+                  final file = await openFile(
+                    acceptedTypeGroups: const [group],
+                  );
+                  if (file != null) {
+                    setSheet(() => selectedVideo = file);
+                  }
+                },
                 child: Container(
                   height: 120,
                   width: double.infinity,
@@ -177,12 +192,51 @@ class _SignScreenState extends State<SignScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0xFFE2E2E8)),
                   ),
-                  child: const Column(
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.video_call_rounded, size: 40),
-                      SizedBox(height: 6),
-                      Text('Choisir une vidéo'),
+                      const Icon(Icons.video_call_rounded, size: 40),
+                      const SizedBox(height: 6),
+                      Text(selectedVideo == null
+                          ? 'Choisir une vidéo'
+                          : selectedVideo!.name),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () async {
+                  const group = XTypeGroup(
+                    label: 'Miniatures',
+                    extensions: ['jpg', 'jpeg', 'png', 'webp'],
+                  );
+                  final file = await openFile(
+                    acceptedTypeGroups: const [group],
+                  );
+                  if (file != null) {
+                    setSheet(() => selectedThumbnail = file);
+                  }
+                },
+                child: Container(
+                  height: 58,
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4F4F6),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE2E2E8)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.image_rounded),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(selectedThumbnail == null
+                            ? 'Choisir une miniature'
+                            : selectedThumbnail!.name),
+                      ),
                     ],
                   ),
                 ),
@@ -219,34 +273,140 @@ class _SignScreenState extends State<SignScreen> {
                         borderRadius: BorderRadius.circular(30)),
                   ),
                   onPressed: () async {
-                    if (titleCtrl.text.trim().isEmpty) return;
-                    setState(() {
-                      _posts.insert(
-                        0,
-                        SignPost(
-                          id: 'sign-new',
-                          author: 'Moi',
-                          title: titleCtrl.text.trim(),
-                          language: lang,
-                          views: 0,
-                          likes: 0,
-                          comments: 0,
-                          shares: 0,
-                          colors: const [Color(0xFFD6B3F0), Color(0xFF8FA8E8)],
-                        ),
+                    final title = titleCtrl.text.trim();
+                    if (title.isEmpty) return;
+                    if (selectedVideo == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('Choisissez une vidéo à publier.')),
                       );
-                    });
-                    await const SeraAppApi().signs(
-                      title: titleCtrl.text.trim(),
-                      language: lang,
-                    );
-                    if (ctx.mounted) Navigator.pop(ctx);
+                      return;
+                    }
+
+                    try {
+                      final bytes = await selectedVideo!.readAsBytes();
+                      String? thumbnailFilename;
+                      String? thumbnailBase64;
+                      if (selectedThumbnail != null) {
+                        thumbnailFilename = selectedThumbnail!.name;
+                        thumbnailBase64 = base64Encode(
+                          await selectedThumbnail!.readAsBytes(),
+                        );
+                      }
+                      final upload = await const SeraAppApi().signUpload(
+                        filename: selectedVideo!.name,
+                        base64: base64Encode(bytes),
+                        thumbnailFilename: thumbnailFilename,
+                        thumbnailBase64: thumbnailBase64,
+                      );
+                      await const SeraAppApi().signs(
+                        title: title,
+                        language: lang,
+                        videoUrl: upload['videoUrl']?.toString(),
+                        thumbnailUrl: upload['thumbnailUrl']?.toString(),
+                      );
+                      await _loadPosts();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    } catch (_) {
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                              content: Text('Impossible de publier la vidéo.')),
+                        );
+                      }
+                    }
                   },
                   child: const Text('Publier'),
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  void _openComments(SignPost post) {
+    final controller = TextEditingController();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+        ),
+        child: StatefulBuilder(
+          builder: (sheetContext, setSheet) {
+            List<Map<dynamic, dynamic>> comments = const [];
+            return SizedBox(
+              height: 420,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Commentaires',
+                      style:
+                          TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: FutureBuilder<Map<String, dynamic>>(
+                      future: const SeraAppApi().signComments(postId: post.id),
+                      builder: (context, snapshot) {
+                        final data = snapshot.data?['comments'];
+                        if (data is List) {
+                          comments = data.whereType<Map>().toList();
+                        }
+                        if (comments.isEmpty) {
+                          return const Center(child: Text('Aucun commentaire'));
+                        }
+                        return ListView.builder(
+                          itemCount: comments.length,
+                          itemBuilder: (_, index) {
+                            final comment = comments[index];
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title:
+                                  Text(comment['author']?.toString() ?? 'Moi'),
+                              subtitle: Text(comment['text']?.toString() ?? ''),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  TextField(
+                    controller: controller,
+                    decoration: InputDecoration(
+                      hintText: 'Ajouter un commentaire',
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.send_rounded),
+                        onPressed: () async {
+                          final text = controller.text.trim();
+                          if (text.isEmpty) return;
+                          final result = await const SeraAppApi().signComments(
+                            postId: post.id,
+                            text: text,
+                            author: 'Moi',
+                          );
+                          controller.clear();
+                          final updated = result['post'];
+                          if (updated is Map) {
+                            post.comments =
+                                (updated['comments'] as num?)?.toInt() ??
+                                    post.comments + 1;
+                          }
+                          setSheet(() {});
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -321,6 +481,14 @@ class _SignScreenState extends State<SignScreen> {
                     'like',
                   );
                 },
+                onComments: () => _openComments(posts[i]),
+                onShare: () async {
+                  setState(() => posts[i].shares++);
+                  await const SeraAppApi().signInteraction(
+                    posts[i].id,
+                    'share',
+                  );
+                },
               ),
             ),
     );
@@ -331,8 +499,14 @@ class _PostCard extends StatefulWidget {
   final SignPost post;
   final String Function(int) fmt;
   final VoidCallback onLike;
+  final VoidCallback onComments;
+  final VoidCallback onShare;
   const _PostCard(
-      {required this.post, required this.fmt, required this.onLike});
+      {required this.post,
+      required this.fmt,
+      required this.onLike,
+      required this.onComments,
+      required this.onShare});
 
   @override
   State<_PostCard> createState() => _PostCardState();
@@ -348,7 +522,10 @@ class _PostCardState extends State<_PostCard> {
     if (videoUrl != null && videoUrl.isNotEmpty) {
       _controller = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
       _controller!.initialize().then((_) {
-        if (mounted) setState(() {});
+        if (mounted) {
+          setState(() {});
+          _controller!.setLooping(true);
+        }
       }).catchError((_) {});
     }
   }
@@ -372,7 +549,36 @@ class _PostCardState extends State<_PostCard> {
           fit: StackFit.expand,
           children: [
             if (_controller?.value.isInitialized ?? false)
-              VideoPlayer(_controller!)
+              GestureDetector(
+                onTap: () {
+                  setState(() {
+                    if (_controller!.value.isPlaying) {
+                      _controller!.pause();
+                    } else {
+                      _controller!.play();
+                    }
+                  });
+                },
+                child: VideoPlayer(_controller!),
+              )
+            else if (post.thumbnailUrl != null && post.thumbnailUrl!.isNotEmpty)
+              Image.network(
+                post.thumbnailUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: post.colors,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: const Center(
+                    child: Icon(Icons.sign_language_rounded,
+                        size: 120, color: Colors.white70),
+                  ),
+                ),
+              )
             else
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -492,12 +698,14 @@ class _PostCardState extends State<_PostCard> {
                       Expanded(
                           flex: 2,
                           child: _CountBtn(
-                              Icons.chat_bubble_outline, fmt(post.comments))),
+                              Icons.chat_bubble_outline, fmt(post.comments),
+                              onTap: widget.onComments)),
                       const SizedBox(width: 8),
                       Expanded(
                           flex: 2,
                           child: _CountBtn(
-                              Icons.share_outlined, fmt(post.shares))),
+                              Icons.share_outlined, fmt(post.shares),
+                              onTap: widget.onShare)),
                     ],
                   ),
                 ],
@@ -538,26 +746,30 @@ class _Pill extends StatelessWidget {
 class _CountBtn extends StatelessWidget {
   final IconData icon;
   final String text;
-  const _CountBtn(this.icon, this.text);
+  final VoidCallback onTap;
+  const _CountBtn(this.icon, this.text, {required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 46,
-      decoration: BoxDecoration(
-        color: Colors.black38,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.white54),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 18, color: Colors.white),
-          const SizedBox(width: 6),
-          Text(text,
-              style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w600)),
-        ],
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 46,
+        decoration: BoxDecoration(
+          color: Colors.black38,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: Colors.white54),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 18, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(text,
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w600)),
+          ],
+        ),
       ),
     );
   }

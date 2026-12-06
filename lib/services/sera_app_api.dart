@@ -160,6 +160,29 @@ class SeraAppApi {
     return _get(path);
   }
 
+  Future<Map<String, dynamic>> signUpload({
+    required String filename,
+    required String base64,
+    String? thumbnailFilename,
+    String? thumbnailBase64,
+  }) async {
+    final data = await _post('/api/sign_upload', {
+      'filename': filename,
+      'base64': base64,
+      if (thumbnailFilename != null) 'thumbnailFilename': thumbnailFilename,
+      if (thumbnailBase64 != null) 'thumbnailBase64': thumbnailBase64,
+    });
+    final videoUrl = data['videoUrl']?.toString();
+    if (videoUrl != null && videoUrl.startsWith('/')) {
+      data['videoUrl'] = '$baseUrl$videoUrl';
+    }
+    final thumbnailUrl = data['thumbnailUrl']?.toString();
+    if (thumbnailUrl != null && thumbnailUrl.startsWith('/')) {
+      data['thumbnailUrl'] = '$baseUrl$thumbnailUrl';
+    }
+    return data;
+  }
+
   Future<Map<String, dynamic>> signInteraction(
     String id,
     String action,

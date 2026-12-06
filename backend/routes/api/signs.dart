@@ -1,7 +1,6 @@
 import 'package:dart_frog/dart_frog.dart';
 import 'package:sera_api/app_state.dart';
 import 'package:sera_api/http_helpers.dart';
-import 'package:sera_api/videos/wikimedia_video_service.dart';
 
 Future<Response> onRequest(RequestContext context) async {
   if (context.request.method == HttpMethod.options) return optionsResponse();
@@ -60,19 +59,21 @@ Future<Response> onRequest(RequestContext context) async {
     final title = (body['title'] as String).trim();
     if (title.isEmpty) return jsonError('title requis');
 
-    final defaultVideo = WikimediaVideoService.fallbackVideos.first;
-    final videoUrl = (body['videoUrl'] is String &&
-            (body['videoUrl'] as String).trim().isNotEmpty)
-        ? (body['videoUrl'] as String).trim()
-        : defaultVideo['videoUrl'];
-    final thumbnailUrl = (body['thumbnailUrl'] is String &&
+    if (body['videoUrl'] is! String ||
+        (body['videoUrl'] as String).trim().isEmpty) {
+      return jsonError('videoUrl requis');
+    }
+    final videoUrl = (body['videoUrl'] as String).trim();
+    final thumbnailUrl =
+        (body['thumbnailUrl'] is String &&
             (body['thumbnailUrl'] as String).trim().isNotEmpty)
         ? (body['thumbnailUrl'] as String).trim()
-        : defaultVideo['thumbnailUrl'];
+        : null;
 
     final post = <String, Object?>{
       'id': appState.createSignId(),
-      'author': body['author'] is String &&
+      'author':
+          body['author'] is String &&
               (body['author'] as String).trim().isNotEmpty
           ? (body['author'] as String).trim()
           : 'Moi',

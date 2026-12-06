@@ -12,10 +12,13 @@ Future<Response> onRequest(RequestContext context) async {
     );
 
     var list = appState.subtitleVideos
-        .map((v) => {
-              ...v,
-              'saved': appState.savedSubtitleVideoIds.contains(v['id']),
-            })
+        .map(
+          (v) => {
+            ...v,
+            'thumbnailUrl': v['thumbnailUrl'] ?? v['imageUrl'],
+            'saved': appState.savedSubtitleVideoIds.contains(v['id']),
+          },
+        )
         .toList();
 
     if (q.isNotEmpty) {
@@ -23,8 +26,9 @@ Future<Response> onRequest(RequestContext context) async {
           .where((v) => normalizeFrench(v['title']! as String).contains(q))
           .toList();
     } else if (cat == 'Récentes') {
-      list.sort((a, b) =>
-          (a['minutesAgo']! as int).compareTo(b['minutesAgo']! as int));
+      list.sort(
+        (a, b) => (a['minutesAgo']! as int).compareTo(b['minutesAgo']! as int),
+      );
     } else if (cat == 'Populaires') {
       list.sort((a, b) => (b['views']! as int).compareTo(a['views']! as int));
     } else if (cat == 'Enregistrées') {
@@ -54,6 +58,7 @@ Future<Response> onRequest(RequestContext context) async {
         return jsonOk({
           'video': {
             ...v,
+            'thumbnailUrl': v['thumbnailUrl'] ?? v['imageUrl'],
             'saved': appState.savedSubtitleVideoIds.contains(v['id']),
           },
         });

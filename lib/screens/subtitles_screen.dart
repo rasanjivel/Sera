@@ -160,7 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Icons.subtitles_rounded,
             colors,
             featured: video['featured'] == true,
-            imageUrl: video['thumbnailUrl']?.toString(),
+            imageUrl: (video['thumbnailUrl'] ?? video['imageUrl'])?.toString(),
             videoUrl: video['videoUrl']?.toString(),
           );
         }).toList();
@@ -233,7 +233,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final list = _list;
-    final featured = _videos.where((v) => v.featured).toList();
+    final featured = (_apiVideos.isNotEmpty ? _apiVideos : _videos)
+        .where((v) => v.featured)
+        .toList();
     final sectionTitle = _searching
         ? '${list.length} résultat${list.length > 1 ? 's' : ''}'
         : (_cat == 'Récentes' || _cat == 'Populaires'
