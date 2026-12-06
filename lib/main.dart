@@ -1,8 +1,11 @@
+import 'package:fvp/fvp.dart' as fvp;
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/welcome_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  fvp.registerWith();
   runApp(const SeraApp());
 }
 

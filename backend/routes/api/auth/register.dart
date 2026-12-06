@@ -3,7 +3,7 @@ import 'package:sera_api/auth/auth_service.dart';
 
 const _corsHeaders = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'Content-Type',
+  'access-control-allow-headers': 'Content-Type, Authorization',
   'access-control-allow-methods': 'POST, OPTIONS',
 };
 

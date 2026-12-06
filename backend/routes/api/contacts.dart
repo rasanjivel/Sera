@@ -1,22 +1,64 @@
 import 'package:dart_frog/dart_frog.dart';
 import 'package:sera_api/app_state.dart';
-
-const _cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS'};
+import 'package:sera_api/http_helpers.dart';
 
 Future<Response> onRequest(RequestContext context) async {
-  if (context.request.method == HttpMethod.options) return Response(statusCode: 204, headers: _cors);
-  if (context.request.method == HttpMethod.get) return Response.json(headers: _cors, body: {'contacts': appState.contacts});
+  if (context.request.method == HttpMethod.options) return optionsResponse();
+
+  if (context.request.method == HttpMethod.get) {
+    return jsonOk({'contacts': appState.contacts});
+  }
+
   if (context.request.method == HttpMethod.post) {
-    final body = await context.request.json();
-    if (body is! Map || body['name'] is! String) return Response.json(statusCode: 400, headers: _cors, body: {'error': 'name requis'});
-    final contact = {'id': 'contact-${appState.contacts.length + 1}', 'name': body['name'], 'phone': body['phone'] is String ? body['phone'] : ''};
+    final body = await readJsonObject(context);
+    if (body == null || body['name'] is! String) {
+      return jsonError('name requis');
+    }
+    final name = (body['name'] as String).trim();
+    if (name.isEmpty) return jsonError('name requis');
+    final phone = body['phone'] is String ? (body['phone'] as String).trim() : '';
+    final contact = <String, Object?>{
+      'id': appState.createContactId(),
+      'name': name,
+      'phone': phone,
+    };
     appState.contacts.add(contact);
-    return Response.json(statusCode: 201, headers: _cors, body: {'contact': contact});
+    if (phone.isNotEmpty) {
+      appState.settings['emergencyContactPhone'] = phone;
+    }
+    return jsonOk({'contact': contact, 'contacts': appState.contacts}, statusCode: 201);
   }
+
+  if (context.request.method == HttpMethod.put) {
+    final body = await readJsonObject(context);
+    if (body == null || body['phone'] is! String) {
+      return jsonError('phone requis');
+    }
+    final phone = (body['phone'] as String).trim();
+    appState.settings['emergencyContactPhone'] = phone;
+    if (appState.contacts.isNotEmpty) {
+      appState.contacts.first['phone'] = phone;
+    } else {
+      appState.contacts.add({
+        'id': appState.createContactId(),
+        'name': 'Famille',
+        'phone': phone,
+      });
+    }
+    return jsonOk({
+      'contacts': appState.contacts,
+      'defaultPhone': phone,
+    });
+  }
+
   if (context.request.method == HttpMethod.delete) {
-    final body = await context.request.json();
-    appState.contacts.removeWhere((contact) => body is Map && contact['id'] == body['id']);
-    return Response.json(headers: _cors, body: {'contacts': appState.contacts});
+    final body = await readJsonObject(context);
+    if (body == null || body['id'] is! String) {
+      return jsonError('id requis');
+    }
+    appState.contacts.removeWhere((c) => c['id'] == body['id']);
+    return jsonOk({'contacts': appState.contacts});
   }
-  return Response(statusCode: 405, headers: {..._cors, 'allow': 'GET, POST, DELETE, OPTIONS'});
+
+  return methodNotAllowed(['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']);
 }

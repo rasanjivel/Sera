@@ -14,6 +14,10 @@ class SeraAppApi {
     return 'http://localhost:8080';
   }
 
+  Future<Map<String, dynamic>> about() => _get('/api/about');
+
+  Future<Map<String, dynamic>> features() => _get('/api/features');
+
   Future<Map<String, dynamic>> favorites({int? featureId}) async {
     if (featureId == null) return _get('/api/favorites');
     return _post('/api/favorites', {'featureId': featureId});
@@ -28,7 +32,11 @@ class SeraAppApi {
     String? id,
     String? name,
     String? phone,
+    bool updateDefaultPhone = false,
   }) async {
+    if (updateDefaultPhone && phone != null) {
+      return _put('/api/contacts', {'phone': phone});
+    }
     if (id != null) {
       return _delete('/api/contacts', {'id': id});
     }
@@ -41,6 +49,17 @@ class SeraAppApi {
   Future<Map<String, dynamic>> notifications({bool markRead = false}) async {
     if (markRead) return _put('/api/notifications', {});
     return _get('/api/notifications');
+  }
+
+  Future<Map<String, dynamic>> notificationUpdate({
+    required String id,
+    required bool read,
+  }) async {
+    return _put('/api/notifications', {'id': id, 'read': read});
+  }
+
+  Future<Map<String, dynamic>> notificationDelete(String id) async {
+    return _delete('/api/notifications', {'id': id});
   }
 
   Future<Map<String, dynamic>> alerts({
@@ -87,18 +106,58 @@ class SeraAppApi {
     return _get('/api/subtitles');
   }
 
+  Future<Map<String, dynamic>> subtitleVideos({
+    String? cat,
+    String? query,
+  }) async {
+    var path = '/api/subtitles_videos';
+    final params = <String>[];
+    if (cat != null && cat.isNotEmpty) {
+      params.add('cat=${Uri.encodeQueryComponent(cat)}');
+    }
+    if (query != null && query.isNotEmpty) {
+      params.add('q=${Uri.encodeQueryComponent(query)}');
+    }
+    if (params.isNotEmpty) path += '?${params.join('&')}';
+    return _get(path);
+  }
+
+  Future<Map<String, dynamic>> subtitleVideoView(String id) async {
+    return _post('/api/subtitles_videos', {'id': id, 'action': 'view'});
+  }
+
+  Future<Map<String, dynamic>> subtitleSaved({String? id}) async {
+    if (id == null) return _get('/api/subtitles_saved');
+    return _post('/api/subtitles_saved', {'id': id});
+  }
+
   Future<Map<String, dynamic>> signs({
     String? title,
     String language = 'LSF',
+    String author = 'Moi',
+    String? videoUrl,
+    String? thumbnailUrl,
+    String? query,
+    bool refresh = false,
   }) async {
     if (title != null) {
       return _post('/api/signs', {
-        'author': 'Moi',
+        'author': author,
         'title': title,
         'language': language,
+        if (videoUrl != null && videoUrl.isNotEmpty) 'videoUrl': videoUrl,
+        if (thumbnailUrl != null && thumbnailUrl.isNotEmpty)
+          'thumbnailUrl': thumbnailUrl,
       });
     }
-    return _get('/api/signs');
+    var path = '/api/signs';
+    final params = <String>[];
+    if (query != null && query.isNotEmpty) {
+      params.add('q=${Uri.encodeQueryComponent(query)}');
+    }
+    if (refresh) params.add('refresh=true');
+    if (params.isNotEmpty) path += '?${params.join('&')}';
+    return _get(path);
   }
 
   Future<Map<String, dynamic>> signInteraction(
@@ -106,6 +165,30 @@ class SeraAppApi {
     String action,
   ) async {
     return _post('/api/signs_interaction', {'id': id, 'action': action});
+  }
+
+  Future<Map<String, dynamic>> signComments({
+    required String postId,
+    String? author,
+    String? text,
+  }) async {
+    if (text != null) {
+      return _post('/api/signs_comments', {
+        'id': postId,
+        if (author != null) 'author': author,
+        'text': text,
+      });
+    }
+    return _get('/api/signs_comments?id=${Uri.encodeQueryComponent(postId)}');
+  }
+
+  Future<Map<String, dynamic>> discoverVideos({
+    String query = 'sign language',
+    int limit = 8,
+  }) async {
+    return _get(
+      '/api/videos_discover?q=${Uri.encodeQueryComponent(query)}&limit=$limit',
+    );
   }
 
   Future<Map<String, dynamic>> visualPhrases({

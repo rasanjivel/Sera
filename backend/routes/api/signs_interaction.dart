@@ -41,16 +41,13 @@ Future<Response> onRequest(RequestContext context) async {
   }
   switch (body['action']) {
     case 'like':
-      final liked = !(post['liked'] as bool);
+      final liked = !(post['liked']! as bool);
       post['liked'] = liked;
-      post['likes'] = (post['likes'] as int) + (liked ? 1 : -1);
-      break;
+      post['likes'] = (post['likes']! as int) + (liked ? 1 : -1);
     case 'share':
-      post['shares'] = (post['shares'] as int) + 1;
-      break;
+      post['shares'] = (post['shares']! as int) + 1;
     case 'view':
-      post['views'] = (post['views'] as int) + 1;
-      break;
+      post['views'] = (post['views']! as int) + 1;
     default:
       break;
   }

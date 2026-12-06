@@ -86,6 +86,84 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _forgotPassword() async {
+    final emailCtrl = TextEditingController(text: _email.text.trim());
+    final codeCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    var stepReset = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('Fanavaozana teny miafina'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Adiresy mailaka'),
+              ),
+              if (stepReset) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: codeCtrl,
+                  decoration: const InputDecoration(labelText: 'Kaody fanamarinana'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: passCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Teny miafina vaovao'),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Ajanony'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                try {
+                  if (!stepReset) {
+                    final res = await const SeraAuthApi().forgotPassword(
+                      email: emailCtrl.text.trim(),
+                    );
+                    if (!ctx.mounted) return;
+                    if (res['resetCode'] is String) {
+                      codeCtrl.text = res['resetCode'] as String;
+                    }
+                    setDialog(() => stepReset = true);
+                    if (mounted) {
+                      seraSnack(context, res['message']?.toString() ?? 'Kaody nalefa.');
+                    }
+                  } else {
+                    final res = await const SeraAuthApi().forgotPassword(
+                      email: emailCtrl.text.trim(),
+                      code: codeCtrl.text.trim(),
+                      newPassword: passCtrl.text,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) {
+                      seraSnack(context, res['message']?.toString() ?? 'Voaova ny teny miafina.');
+                    }
+                  }
+                } on SeraApiException catch (e) {
+                  if (mounted) seraSnack(context, e.message);
+                } catch (_) {
+                  if (mounted) seraSnack(context, 'Tsy afaka mifandray amin’ny serveur.');
+                }
+              },
+              child: Text(stepReset ? 'Ovay' : 'Alefaso'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SeraAuthShell(
@@ -129,10 +207,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () => seraSnack(
-                    context,
-                    'Fanavaozana ny teny miafina: tsy ho ela.',
-                  ),
+                  onPressed: _forgotPassword,
                   child: const Text(
                     'Hadino ny teny miafina?',
                     style: TextStyle(

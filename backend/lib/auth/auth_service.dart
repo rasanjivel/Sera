@@ -17,6 +17,8 @@ final class AuthService {
   }
 
   final Map<String, _Account> _accounts = {};
+  final Map<String, AuthUser> _sessions = {};
+  final Map<String, String> _resetCodes = {};
   final Random _secureRandom = Random.secure();
   var _nextUserId = 1;
 
@@ -109,7 +111,76 @@ final class AuthService {
         .encode(List<int>.generate(32, (_) => _secureRandom.nextInt(256)))
         .replaceAll('=', '');
 
+    _sessions[token] = account.user;
     return AuthSession(accessToken: token, user: account.user);
+  }
+
+  AuthUser? userFromToken(String? token) {
+    if (token == null || token.isEmpty) return null;
+    final clean = token.startsWith('Bearer ') ? token.substring(7).trim() : token;
+    return _sessions[clean];
+  }
+
+  void logout(String? token) {
+    if (token == null || token.isEmpty) return;
+    final clean = token.startsWith('Bearer ') ? token.substring(7).trim() : token;
+    _sessions.remove(clean);
+  }
+
+  Map<String, Object?> requestPasswordReset(String email) {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (!_isValidEmail(normalizedEmail)) {
+      throw const AuthException(
+        400,
+        'invalid_email',
+        'A valid email is required.',
+      );
+    }
+    final exists = _accounts.containsKey(normalizedEmail);
+    final code = (100000 + _secureRandom.nextInt(900000)).toString();
+    if (exists) {
+      _resetCodes[normalizedEmail] = code;
+    }
+    return {
+      'sent': true,
+      'email': normalizedEmail,
+      'message': exists
+          ? "Kaody fanavaozana nalefa any amin'ny $normalizedEmail (kaody: $code)."
+          : "Raha misy kaonty amin'ny $normalizedEmail dia nalefa ny torolalana.",
+      if (exists) 'resetCode': code,
+    };
+  }
+
+  void confirmPasswordReset({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (newPassword.length < 6) {
+      throw const AuthException(
+        400,
+        'invalid_password',
+        'Password must have at least 6 characters.',
+      );
+    }
+    final expected = _resetCodes[normalizedEmail];
+    final account = _accounts[normalizedEmail];
+    if (expected == null || account == null || expected != code.trim()) {
+      throw const AuthException(
+        400,
+        'invalid_reset_code',
+        'Reset code is invalid or expired.',
+      );
+    }
+    final salt = List<int>.generate(16, (_) => _secureRandom.nextInt(256));
+    final passwordHash = _hashPassword(newPassword, salt);
+    _accounts[normalizedEmail] = _Account(
+      user: account.user,
+      salt: salt,
+      passwordHash: passwordHash,
+    );
+    _resetCodes.remove(normalizedEmail);
   }
 
   bool _isValidEmail(String email) =>

@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../services/sera_app_api.dart';
 
 /// Modèle d'une publication vidéo en langue des signes.
 class SignPost {
+  final String id;
   final String author;
   final String title;
   final String language; // LSF, ASL, LSM...
@@ -14,8 +16,11 @@ class SignPost {
   bool liked;
   final List<Color> colors;
   final bool aiGenerated;
+  final String? videoUrl;
+  final String? thumbnailUrl;
 
   SignPost({
+    required this.id,
     required this.author,
     required this.title,
     required this.language,
@@ -26,6 +31,8 @@ class SignPost {
     required this.colors,
     this.liked = false,
     this.aiGenerated = false,
+    this.videoUrl,
+    this.thumbnailUrl,
   });
 }
 
@@ -42,6 +49,7 @@ class _SignScreenState extends State<SignScreen> {
 
   final List<SignPost> _posts = [
     SignPost(
+      id: 'sign-1',
       author: 'Léa Martin',
       title: 'Bonjour, je m\'appelle Léa : apprendre à se présenter',
       language: 'LSF',
@@ -52,6 +60,7 @@ class _SignScreenState extends State<SignScreen> {
       colors: [const Color(0xFFE8A9CF), const Color(0xFF8E9BD6)],
     ),
     SignPost(
+      id: 'sign-2',
       author: 'Sam Rivers',
       title: 'Les 10 signes essentiels au restaurant',
       language: 'ASL',
@@ -62,6 +71,7 @@ class _SignScreenState extends State<SignScreen> {
       colors: [const Color(0xFF9CC9E8), const Color(0xFF6C8EDB)],
     ),
     SignPost(
+      id: 'sign-3',
       author: 'Aina Rakoto',
       title: 'Chanson signée : petits moments, grandes émotions',
       language: 'LSM',
@@ -73,6 +83,7 @@ class _SignScreenState extends State<SignScreen> {
       aiGenerated: true,
     ),
     SignPost(
+      id: 'sign-4',
       author: 'Julien Dupont',
       title: 'L\'alphabet dactylologique en 30 secondes',
       language: 'LSF',
@@ -92,13 +103,14 @@ class _SignScreenState extends State<SignScreen> {
 
   Future<void> _loadPosts() async {
     try {
-      final data = await const SeraAppApi().signs();
+      final data = await const SeraAppApi().signs(refresh: true);
       final posts = data['posts'];
       if (!mounted || posts is! List) return;
       setState(() {
         _posts
           ..clear()
           ..addAll(posts.whereType<Map>().map((post) => SignPost(
+                id: post['id']?.toString() ?? 'sign',
                 author: post['author']?.toString() ?? 'Moi',
                 title: post['title']?.toString() ?? '',
                 language: post['language']?.toString() ?? 'LSF',
@@ -108,6 +120,8 @@ class _SignScreenState extends State<SignScreen> {
                 shares: (post['shares'] as num?)?.toInt() ?? 0,
                 liked: post['liked'] == true,
                 aiGenerated: post['aiGenerated'] == true,
+                videoUrl: post['videoUrl']?.toString(),
+                thumbnailUrl: post['thumbnailUrl']?.toString(),
                 colors: const [Color(0xFFD6B3F0), Color(0xFF8FA8E8)],
               )));
       });
@@ -210,6 +224,7 @@ class _SignScreenState extends State<SignScreen> {
                       _posts.insert(
                         0,
                         SignPost(
+                          id: 'sign-new',
                           author: 'Moi',
                           title: titleCtrl.text.trim(),
                           language: lang,
@@ -302,7 +317,7 @@ class _SignScreenState extends State<SignScreen> {
                     p.likes += p.liked ? 1 : -1;
                   });
                   await const SeraAppApi().signInteraction(
-                    'sign-${i + 1}',
+                    posts[i].id,
                     'like',
                   );
                 },
@@ -312,7 +327,7 @@ class _SignScreenState extends State<SignScreen> {
   }
 }
 
-class _PostCard extends StatelessWidget {
+class _PostCard extends StatefulWidget {
   final SignPost post;
   final String Function(int) fmt;
   final VoidCallback onLike;
@@ -320,7 +335,35 @@ class _PostCard extends StatelessWidget {
       {required this.post, required this.fmt, required this.onLike});
 
   @override
+  State<_PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<_PostCard> {
+  VideoPlayerController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final videoUrl = widget.post.videoUrl;
+    if (videoUrl != null && videoUrl.isNotEmpty) {
+      _controller = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
+      _controller!.initialize().then((_) {
+        if (mounted) setState(() {});
+      }).catchError((_) {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final post = widget.post;
+    final fmt = widget.fmt;
+    final onLike = widget.onLike;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 88),
       child: ClipRRect(
@@ -328,20 +371,22 @@ class _PostCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Zone vidéo (remplacer par VideoPlayer(controller) si besoin)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: post.colors,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+            if (_controller?.value.isInitialized ?? false)
+              VideoPlayer(_controller!)
+            else
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: post.colors,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: const Center(
+                  child: Icon(Icons.sign_language_rounded,
+                      size: 120, color: Colors.white70),
                 ),
               ),
-              child: const Center(
-                child: Icon(Icons.sign_language_rounded,
-                    size: 120, color: Colors.white70),
-              ),
-            ),
             // Dégradé sombre en bas pour la lisibilité
             const DecoratedBox(
               decoration: BoxDecoration(

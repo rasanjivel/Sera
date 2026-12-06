@@ -3,6 +3,29 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+class SeraSession {
+  SeraSession._();
+  static final SeraSession instance = SeraSession._();
+
+  String? accessToken;
+  Map<String, dynamic>? user;
+
+  String get displayName {
+    final name = user?['name']?.toString().trim() ?? '';
+    return name.isEmpty ? 'Moi' : name;
+  }
+
+  void setSession({required String token, required Map<String, dynamic> user}) {
+    accessToken = token;
+    this.user = user;
+  }
+
+  void clear() {
+    accessToken = null;
+    user = null;
+  }
+}
+
 class SeraAuthApi {
   const SeraAuthApi();
 
@@ -22,7 +45,7 @@ class SeraAuthApi {
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/auth/register'),
-      headers: {'Content-Type': 'application/json'},
+      headers: const {'Content-Type': 'application/json'},
       body: jsonEncode({
         'name': name,
         'email': email,
@@ -41,10 +64,61 @@ class SeraAuthApi {
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/auth/login'),
-      headers: {'Content-Type': 'application/json'},
+      headers: const {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email, 'password': password}),
     );
 
+    final data = _decode(response);
+    final token = data['accessToken']?.toString();
+    final user = data['user'];
+    if (token != null && token.isNotEmpty && user is Map<String, dynamic>) {
+      SeraSession.instance.setSession(token: token, user: user);
+    }
+    return data;
+  }
+
+  Future<void> logout() async {
+    final token = SeraSession.instance.accessToken;
+    try {
+      await http.post(
+        Uri.parse('$baseUrl/api/auth/logout'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({'accessToken': token}),
+      );
+    } catch (_) {
+    } finally {
+      SeraSession.instance.clear();
+    }
+  }
+
+  Future<Map<String, dynamic>> me() async {
+    final token = SeraSession.instance.accessToken;
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/auth/me'),
+      headers: {
+        if (token != null) 'Authorization': 'Bearer $token',
+      },
+    );
+    return _decode(response);
+  }
+
+  Future<Map<String, dynamic>> forgotPassword({
+    required String email,
+    String? code,
+    String? newPassword,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/auth/forgot_password'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email,
+        if (code != null) 'code': code,
+        if (newPassword != null) 'newPassword': newPassword,
+      }),
+    );
     return _decode(response);
   }
 

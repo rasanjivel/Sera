@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/sera_app_api.dart';
+import '../services/sera_auth_api.dart';
 
 const _ink = Color(0xFF111827);
 const _grey = Color(0xFF6B7280);
@@ -46,7 +47,7 @@ class _ParametreScreenState extends State<ParametreScreen> {
       'Je suis sourd(e). Merci de m\'écrire ou de me montrer ce que vous voulez dire.';
 
   final List<Map<String, String>> _contacts = [
-    {'name': 'Famille', 'tel': ''},
+    {'id': 'contact-1', 'name': 'Famille', 'tel': ''},
   ];
 
   bool _searching = false;
@@ -55,64 +56,69 @@ class _ParametreScreenState extends State<ParametreScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _loadData();
   }
 
-  Future<void> _load() async {
+  Future<void> _loadData() async {
     try {
-      final settings = await const SeraAppApi().settings();
-      final result = await const SeraAppApi().contacts();
+      final results = await Future.wait([
+        const SeraAppApi().settings(),
+        const SeraAppApi().contacts(),
+      ]);
       if (!mounted) return;
+      final s = results[0];
+      final c = results[1];
       setState(() {
-        _vibration = settings['vibration'] as bool? ?? _vibration;
-        _flash = settings['flash'] as bool? ?? _flash;
-        _fullScreenAlert =
-            settings['fullScreenAlert'] as bool? ?? _fullScreenAlert;
-        _highContrast = settings['highContrast'] as bool? ?? _highContrast;
-        _reduceMotion = settings['reduceMotion'] as bool? ?? _reduceMotion;
-        _voiceOn = settings['voiceOn'] as bool? ?? _voiceOn;
-        _theme = settings['theme'] as String? ?? _theme;
-        _vibIntensity =
-            settings['vibrationIntensity'] as String? ?? _vibIntensity;
-        _lang = settings['language'] as String? ?? _lang;
-        _signLang = settings['signLanguage'] as String? ?? _signLang;
-        _transLang = settings['translationLanguage'] as String? ?? _transLang;
-        _textScale = (settings['textScale'] as num?)?.toDouble() ?? _textScale;
-        _voiceSpeed =
-            (settings['voiceSpeed'] as num?)?.toDouble() ?? _voiceSpeed;
-        _emergencyMsg =
-            settings['emergencyMessage'] as String? ?? _emergencyMsg;
-        final contacts = result['contacts'];
-        if (contacts is List) {
+        if (s['vibration'] is bool) _vibration = s['vibration'] as bool;
+        if (s['flash'] is bool) _flash = s['flash'] as bool;
+        if (s['fullScreenAlert'] is bool) {
+          _fullScreenAlert = s['fullScreenAlert'] as bool;
+        }
+        if (s['highContrast'] is bool) {
+          _highContrast = s['highContrast'] as bool;
+        }
+        if (s['reduceMotion'] is bool) {
+          _reduceMotion = s['reduceMotion'] as bool;
+        }
+        if (s['voiceOn'] is bool) _voiceOn = s['voiceOn'] as bool;
+        if (s['theme'] is String) _theme = s['theme'] as String;
+        if (s['vibrationIntensity'] is String) {
+          _vibIntensity = s['vibrationIntensity'] as String;
+        }
+        if (s['language'] is String) _lang = s['language'] as String;
+        if (s['signLanguage'] is String) {
+          _signLang = s['signLanguage'] as String;
+        }
+        if (s['translationLanguage'] is String) {
+          _transLang = s['translationLanguage'] as String;
+        }
+        if (s['textScale'] is num) {
+          _textScale = (s['textScale'] as num).toDouble().clamp(0.8, 1.6);
+        }
+        if (s['voiceSpeed'] is num) {
+          _voiceSpeed = (s['voiceSpeed'] as num).toDouble().clamp(0.2, 0.9);
+        }
+        if (s['emergencyMessage'] is String) {
+          _emergencyMsg = s['emergencyMessage'] as String;
+        }
+
+        final contactList = c['contacts'];
+        if (contactList is List) {
           _contacts
             ..clear()
-            ..addAll(contacts.whereType<Map>().map((item) => {
+            ..addAll(contactList.whereType<Map>().map((item) => {
+                  'id': item['id']?.toString() ?? '',
                   'name': item['name']?.toString() ?? '',
-                  'tel': (item['phone'] ?? item['tel'] ?? '').toString(),
+                  'tel': item['phone']?.toString() ?? '',
                 }));
         }
       });
     } catch (_) {}
   }
 
-  Future<void> _save() async {
+  Future<void> _saveSetting(String key, Object value) async {
     try {
-      await const SeraAppApi().settings(values: {
-        'vibration': _vibration,
-        'flash': _flash,
-        'fullScreenAlert': _fullScreenAlert,
-        'highContrast': _highContrast,
-        'reduceMotion': _reduceMotion,
-        'voiceOn': _voiceOn,
-        'theme': _theme,
-        'vibrationIntensity': _vibIntensity,
-        'language': _lang,
-        'signLanguage': _signLang,
-        'translationLanguage': _transLang,
-        'textScale': _textScale,
-        'voiceSpeed': _voiceSpeed,
-        'emergencyMessage': _emergencyMsg,
-      });
+      await const SeraAppApi().settings(values: {key: value});
     } catch (_) {}
   }
 
@@ -166,10 +172,7 @@ class _ParametreScreenState extends State<ParametreScreen> {
         ),
       ),
     );
-    if (res != null) {
-      setState(() => onSelected(res));
-      await _save();
-    }
+    if (res != null) setState(() => onSelected(res));
   }
 
   Future<void> _sliderSheet({
@@ -180,6 +183,7 @@ class _ParametreScreenState extends State<ParametreScreen> {
     required int divisions,
     required String Function(double) label,
     required ValueChanged<double> onChanged,
+    ValueChanged<double>? onChangeEnd,
     bool previewText = false,
   }) {
     return showModalBottomSheet(
@@ -226,11 +230,11 @@ class _ParametreScreenState extends State<ParametreScreen> {
                     max: max,
                     divisions: divisions,
                     activeColor: _blue,
-                    onChanged: (x) async {
+                    onChanged: (x) {
                       setSheet(() => v = x);
                       setState(() => onChanged(x));
-                      await _save();
                     },
+                    onChangeEnd: onChangeEnd,
                   ),
                 ],
               ),
@@ -267,7 +271,7 @@ class _ParametreScreenState extends State<ParametreScreen> {
     );
     if (res != null && res.isNotEmpty) {
       setState(() => _emergencyMsg = res);
-      await _save();
+      await _saveSetting('emergencyMessage', res);
     }
   }
 
@@ -306,11 +310,15 @@ class _ParametreScreenState extends State<ParametreScreen> {
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () async {
-                        final id = 'contact-${i + 1}';
+                        final removed = _contacts[i];
                         setSheet(() => _contacts.removeAt(i));
                         setState(() {});
-                        await const SeraAppApi().contacts(id: id);
-                        await _save();
+                        final id = removed['id'];
+                        if (id != null && id.isNotEmpty) {
+                          try {
+                            await const SeraAppApi().contacts(id: id);
+                          } catch (_) {}
+                        }
                       },
                     ),
                   ),
@@ -337,18 +345,34 @@ class _ParametreScreenState extends State<ParametreScreen> {
                     icon: const Icon(Icons.add),
                     label: const Text('Ajouter'),
                     onPressed: () async {
-                      if (nameCtrl.text.trim().isEmpty) return;
-                      setSheet(() => _contacts.add({
-                            'name': nameCtrl.text.trim(),
-                            'tel': telCtrl.text.trim(),
-                          }));
-                      setState(() {});
-                      await const SeraAppApi().contacts(
-                        name: nameCtrl.text.trim(),
-                        phone: telCtrl.text.trim(),
-                      );
+                      final name = nameCtrl.text.trim();
+                      final phone = telCtrl.text.trim();
+                      if (name.isEmpty) return;
                       nameCtrl.clear();
                       telCtrl.clear();
+                      try {
+                        final res = await const SeraAppApi().contacts(
+                          name: name,
+                          phone: phone,
+                        );
+                        final created = res['contact'];
+                        if (!mounted) return;
+                        setSheet(() => _contacts.add({
+                              'id': created is Map
+                                  ? created['id']?.toString() ?? ''
+                                  : '',
+                              'name': name,
+                              'tel': phone,
+                            }));
+                        setState(() {});
+                      } catch (_) {
+                        setSheet(() => _contacts.add({
+                              'id': '',
+                              'name': name,
+                              'tel': phone,
+                            }));
+                        setState(() {});
+                      }
                     },
                   ),
                 ),
@@ -364,34 +388,43 @@ class _ParametreScreenState extends State<ParametreScreen> {
 
   Map<String, List<_Item>> _sections() => {
         'Alertes': [
-          _Item(Icons.vibration, 'Vibration', toggle: _vibration,
-              onToggle: (v) async {
-            setState(() => _vibration = v);
-            await _save();
-          }),
+          _Item(Icons.vibration, 'Vibration',
+              toggle: _vibration,
+              onToggle: (v) {
+                setState(() => _vibration = v);
+                _saveSetting('vibration', v);
+              }),
           _Item(Icons.tune, 'Intensité de vibration',
               value: _vibIntensity,
               onTap: () => _pick(
                   'Intensité de vibration',
                   ['Faible', 'Moyenne', 'Forte'],
                   _vibIntensity,
-                  (v) => _vibIntensity = v)),
-          _Item(Icons.flashlight_on_outlined, 'Flash lumineux', toggle: _flash,
-              onToggle: (v) async {
-            setState(() => _flash = v);
-            await _save();
-          }),
+                  (v) {
+                    _vibIntensity = v;
+                    _saveSetting('vibrationIntensity', v);
+                  })),
+          _Item(Icons.flashlight_on_outlined, 'Flash lumineux',
+              toggle: _flash,
+              onToggle: (v) {
+                setState(() => _flash = v);
+                _saveSetting('flash', v);
+              }),
           _Item(Icons.notifications_active_outlined, 'Alerte plein écran',
-              toggle: _fullScreenAlert, onToggle: (v) async {
-            setState(() => _fullScreenAlert = v);
-            await _save();
-          }),
+              toggle: _fullScreenAlert,
+              onToggle: (v) {
+                setState(() => _fullScreenAlert = v);
+                _saveSetting('fullScreenAlert', v);
+              }),
         ],
         'Affichage': [
           _Item(Icons.contrast, 'Thème',
               value: _theme,
               onTap: () => _pick('Thème', ['Clair', 'Sombre', 'Automatique'],
-                  _theme, (v) => _theme = v)),
+                  _theme, (v) {
+                    _theme = v;
+                    _saveSetting('theme', v);
+                  })),
           _Item(Icons.text_fields, 'Taille du texte',
               value: '${(_textScale * 100).round()}%',
               onTap: () => _sliderSheet(
@@ -403,17 +436,20 @@ class _ParametreScreenState extends State<ParametreScreen> {
                     previewText: true,
                     label: (v) => '${(v * 100).round()}%',
                     onChanged: (v) => _textScale = v,
+                    onChangeEnd: (v) => _saveSetting('textScale', v),
                   )),
-          _Item(Icons.invert_colors, 'Contraste élevé', toggle: _highContrast,
-              onToggle: (v) async {
-            setState(() => _highContrast = v);
-            await _save();
-          }),
+          _Item(Icons.invert_colors, 'Contraste élevé',
+              toggle: _highContrast,
+              onToggle: (v) {
+                setState(() => _highContrast = v);
+                _saveSetting('highContrast', v);
+              }),
           _Item(Icons.slow_motion_video, 'Réduire les animations',
-              toggle: _reduceMotion, onToggle: (v) async {
-            setState(() => _reduceMotion = v);
-            await _save();
-          }),
+              toggle: _reduceMotion,
+              onToggle: (v) {
+                setState(() => _reduceMotion = v);
+                _saveSetting('reduceMotion', v);
+              }),
         ],
         'Communication': [
           _Item(Icons.language, 'Langue de l\'application',
@@ -422,26 +458,36 @@ class _ParametreScreenState extends State<ParametreScreen> {
                   'Langue de l\'application',
                   ['Français', 'Malagasy', 'English'],
                   _lang,
-                  (v) => _lang = v)),
+                  (v) {
+                    _lang = v;
+                    _saveSetting('language', v);
+                  })),
           _Item(Icons.translate, 'Traduction affichée',
               value: _transLang,
               onTap: () => _pick(
                   'Traduction affichée',
                   ['Malagasy', 'English', 'Aucune'],
                   _transLang,
-                  (v) => _transLang = v)),
+                  (v) {
+                    _transLang = v;
+                    _saveSetting('translationLanguage', v);
+                  })),
           _Item(Icons.sign_language, 'Langue des signes',
               value: _signLang,
               onTap: () => _pick(
                   'Langue des signes',
                   ['LSF', 'LSM', 'ASL', 'BSL'],
                   _signLang,
-                  (v) => _signLang = v)),
-          _Item(Icons.record_voice_over, 'Lecture vocale', toggle: _voiceOn,
-              onToggle: (v) async {
-            setState(() => _voiceOn = v);
-            await _save();
-          }),
+                  (v) {
+                    _signLang = v;
+                    _saveSetting('signLanguage', v);
+                  })),
+          _Item(Icons.record_voice_over, 'Lecture vocale',
+              toggle: _voiceOn,
+              onToggle: (v) {
+                setState(() => _voiceOn = v);
+                _saveSetting('voiceOn', v);
+              }),
           _Item(Icons.speed, 'Vitesse de la voix',
               value: _speedLabel,
               onTap: () => _sliderSheet(
@@ -452,6 +498,7 @@ class _ParametreScreenState extends State<ParametreScreen> {
                     divisions: 7,
                     label: (_) => _speedLabel,
                     onChanged: (v) => _voiceSpeed = v,
+                    onChangeEnd: (v) => _saveSetting('voiceSpeed', v),
                   )),
         ],
         'Urgence': [
@@ -460,6 +507,37 @@ class _ParametreScreenState extends State<ParametreScreen> {
           _Item(Icons.sos, 'Message d\'urgence', onTap: _editMessage),
         ],
       };
+
+  Future<void> _confirmLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Se déconnecter ?'),
+        content: const Text(
+          'Vous serez redirigé vers l’écran de bienvenue.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Se déconnecter'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    await const SeraAuthApi().logout();
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -510,26 +588,57 @@ class _ParametreScreenState extends State<ParametreScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: sections.isEmpty
-          ? const Center(
-              child:
-                  Text('Aucun réglage trouvé', style: TextStyle(color: _grey)))
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              children: [
-                for (final e in sections.entries) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 16, 0, 10),
-                    child: Text(e.key,
-                        style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: _ink)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          if (sections.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 80),
+              child: Center(
+                child: Text(
+                  'Aucun réglage trouvé',
+                  style: TextStyle(color: _grey),
+                ),
+              ),
+            )
+          else
+            for (final e in sections.entries) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 16, 0, 10),
+                child: Text(e.key,
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: _ink)),
+              ),
+              _Card(items: e.value),
+            ],
+          const SizedBox(height: 24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: _confirmLogout,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFDC2626),
+                  backgroundColor: const Color(0xFFFFF7F7),
+                  side: const BorderSide(color: Color(0xFFFECACA)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  _Card(items: e.value),
-                ],
-              ],
+                ),
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text(
+                  'Se déconnecter',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
+          ),
+        ],
+      ),
     );
   }
 }

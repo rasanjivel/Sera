@@ -177,9 +177,45 @@ class _AlertScreenState extends State<AlertScreen> {
   _Lang _lang = _Lang.mg;
   _Alert? _selected;
   bool _sending = false;
+  double _voiceSpeed = 0.45;
+  bool _voiceOn = true;
+  bool _vibrationOn = true;
 
   _Ui get t => _ui[_lang]!;
   String? get _number => _savedNumber ?? widget.contact;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAlertData();
+  }
+
+  Future<void> _loadAlertData() async {
+    try {
+      final results = await Future.wait([
+        const SeraAppApi().alerts(),
+        const SeraAppApi().settings(),
+      ]);
+      if (!mounted) return;
+      final alertsData = results[0];
+      final settingsData = results[1];
+      setState(() {
+        final phone = alertsData['defaultPhone']?.toString().trim();
+        if (phone != null && phone.isNotEmpty) {
+          _savedNumber = phone;
+        }
+        if (settingsData['voiceSpeed'] is num) {
+          _voiceSpeed = (settingsData['voiceSpeed'] as num).toDouble();
+        }
+        if (settingsData['voiceOn'] is bool) {
+          _voiceOn = settingsData['voiceOn'] as bool;
+        }
+        if (settingsData['vibration'] is bool) {
+          _vibrationOn = settingsData['vibration'] as bool;
+        }
+      });
+    } catch (_) {}
+  }
 
   void _snack(String m) {
     if (!mounted) return;
@@ -195,6 +231,12 @@ class _AlertScreenState extends State<AlertScreen> {
     );
     if (value == null || !mounted) return false;
     setState(() => _savedNumber = value);
+    try {
+      await const SeraAppApi().contacts(
+        phone: value,
+        updateDefaultPhone: true,
+      );
+    } catch (_) {}
     return true;
   }
 
@@ -205,8 +247,8 @@ class _AlertScreenState extends State<AlertScreen> {
     if (_sending) return;
     setState(() => _sending = true);
     try {
-      if (_number == null && !await _editNumber()) return;
-      HapticFeedback.heavyImpact();
+      if ((_number ?? '').trim().isEmpty && !await _editNumber()) return;
+      if (_vibrationOn) HapticFeedback.heavyImpact();
       await const SeraAppApi().alerts(
         kind: alert.texts[_lang]!.title,
         language: _lang.name,
@@ -215,7 +257,7 @@ class _AlertScreenState extends State<AlertScreen> {
       );
       final body = Uri.encodeComponent(alert.texts[_lang]!.message);
       final opened = await launchUrl(Uri.parse('sms:${_number!}?body=$body'));
-      _snack(opened ? t.smsReady : t.smsError);
+      _snack(opened ? t.smsReady : 'Fanairana voatahiry (${_number!}).');
     } catch (e) {
       debugPrint('SMS : $e');
       _snack(t.smsError);
@@ -228,7 +270,13 @@ class _AlertScreenState extends State<AlertScreen> {
     final alert = _selected;
     if (alert == null) return _snack(t.choose);
     Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => _AlertDisplay(alert: alert, lang: _lang)));
+        builder: (_) => _AlertDisplay(
+              alert: alert,
+              lang: _lang,
+              voiceOn: _voiceOn,
+              voiceSpeed: _voiceSpeed,
+              vibrationOn: _vibrationOn,
+            )));
   }
 
   @override
@@ -551,7 +599,16 @@ class _NumberDialogState extends State<_NumberDialog> {
 class _AlertDisplay extends StatefulWidget {
   final _Alert alert;
   final _Lang lang;
-  const _AlertDisplay({required this.alert, required this.lang});
+  final bool voiceOn;
+  final double voiceSpeed;
+  final bool vibrationOn;
+  const _AlertDisplay({
+    required this.alert,
+    required this.lang,
+    this.voiceOn = true,
+    this.voiceSpeed = 0.45,
+    this.vibrationOn = true,
+  });
 
   @override
   State<_AlertDisplay> createState() => _AlertDisplayState();
@@ -564,12 +621,18 @@ class _AlertDisplayState extends State<_AlertDisplay> {
   @override
   void initState() {
     super.initState();
-    HapticFeedback.vibrate();
-    _speak();
+    if (widget.vibrationOn) HapticFeedback.vibrate();
+    if (widget.voiceOn) {
+      _speak();
+    } else {
+      _noVoice = true;
+    }
   }
 
   Future<void> _speak() async {
-    if (kIsWeb || defaultTargetPlatform == TargetPlatform.linux) {
+    if (!widget.voiceOn ||
+        kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.linux) {
       if (mounted) setState(() => _noVoice = true);
       return;
     }
@@ -583,7 +646,7 @@ class _AlertDisplayState extends State<_AlertDisplay> {
         return;
       }
       await _tts.setLanguage(tag);
-      await _tts.setSpeechRate(0.45);
+      await _tts.setSpeechRate(widget.voiceSpeed);
       if (!mounted) return;
       await _tts.speak(widget.alert.texts[widget.lang]!.message);
     } catch (e) {
