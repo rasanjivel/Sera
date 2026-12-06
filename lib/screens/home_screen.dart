@@ -67,73 +67,74 @@ class _Feature {
 }
 
 const List<String> _filters = [
-  'Tout',
-  'Favoris',
-  'Voix',
-  'Texte',
-  'Alertes',
-  'Visuel',
+  'Rehetra',
+  'Tiana',
+  'Feo',
+  'Soratra',
+  'Fampandrenesana',
+  'Sary',
 ];
 
 final List<_Feature> _features = [
-  const _Feature(
-    title: 'Conversation',
-    navLabel: 'Voix',
-    subtitle: 'Voix ⇄ Texte',
+  _Feature(
+    title: 'Resaka',
+    navLabel: 'Feo',
+    subtitle: 'Feo ⇄ Soratra',
     description:
-        'Parlez, SERA écrit. Écrivez, SERA lit à voix haute pour vous.',
+        'Mitenena, dia soratan’ny SERA. Manorata, dia vakin’ny SERA mafy ho anao.',
     icon: Icons.record_voice_over_rounded,
     image: 'assets/images/conversation.jpg',
-    page: ConversationScreen(),
-    tags: ['Voix', 'Texte'],
-    colors: [Color(0xFF14518A), Color(0xFF2F7DB0)],
+    page: const ConversationScreen(),
+    tags: const ['Feo', 'Soratra'],
+    colors: const [Color(0xFF14518A), Color(0xFF2F7DB0)],
   ),
-  const _Feature(
-    title: 'Sous-titres en direct',
-    navLabel: 'Sous-titres',
-    subtitle: 'Texte en direct',
+  _Feature(
+    title: 'Soratra mivantana',
+    navLabel: 'Soratra',
+    subtitle: 'Lahatsoratra mivantana',
     description:
-        'Les paroles autour de vous deviennent des sous-titres instantanés.',
+        'Avadika ho lahatsoratra miseho avy hatrany ny teny re manodidina anao.',
     icon: Icons.subtitles_rounded,
     image: 'assets/images/sous-tittre.png',
-    page: subtitles.HomeScreen(),
-    tags: ['Texte', 'Voix'],
-    colors: [Color(0xFF1B5E9A), Color(0xFF4A94C4)],
+    page: const subtitles.HomeScreen(),
+    tags: const ['Soratra', 'Feo'],
+    colors: const [Color(0xFF1B5E9A), Color(0xFF4A94C4)],
   ),
-  const _Feature(
-    title: 'Alertes',
-    navLabel: 'Alertes',
-    subtitle: 'Sons → vibration',
+  _Feature(
+    title: 'Fampandrenesana',
+    navLabel: 'Fanairana',
+    subtitle: 'Feo → hovitrovitra',
     description:
-        'Sonnette, alarme, klaxon : SERA vous prévient par vibration et lumière.',
+        'Lakolosy, fanairana, anjomara: mampandre anao amin’ny hovitrovitra sy jiro ny SERA.',
     icon: Icons.notifications_active_rounded,
     image: 'assets/images/alerte.jpg',
-    page: AlertScreen(),
-    tags: ['Alertes'],
-    colors: [Color(0xFF0F4676), Color(0xFF2A6592)],
+    page: const AlertScreen(),
+    tags: const ['Fampandrenesana'],
+    colors: const [Color(0xFF0F4676), Color(0xFF2A6592)],
   ),
-  const _Feature(
-    title: 'Langue des signes',
-    navLabel: 'Signes',
-    subtitle: 'Alphabet des doigts',
+  _Feature(
+    title: 'Tenin’ny tanana',
+    navLabel: 'Tan-tanana',
+    subtitle: 'Abidia amin’ny rantsantanana',
     description:
-        'Apprenez l’alphabet des doigts pour épeler vos mots avec les mains.',
+        'Ianaro ny abidia amin’ny rantsantanana mba hanoratra teny amin’ny tanana.',
     icon: Icons.abc_rounded,
     image: 'assets/images/signs.jpg',
-    page: SignScreen(),
-    tags: ['Visuel'],
-    colors: [Color(0xFF2A6592), Color(0xFF4F9AC4)],
+    page: const SignScreen(),
+    tags: const ['Sary'],
+    colors: const [Color(0xFF2A6592), Color(0xFF4F9AC4)],
   ),
-  const _Feature(
-    title: 'Communication visuelle',
-    navLabel: 'Visuel',
-    subtitle: 'Pictogrammes',
-    description: 'Exprimez-vous avec des pictogrammes quand les mots manquent.',
+  _Feature(
+    title: 'Fifandraisana amin’ny sary',
+    navLabel: 'Sary',
+    subtitle: 'Sary famantarana',
+    description:
+        'Mifandraisa amin’ny alalan’ny sary famantarana rehefa tsy ampy ny teny.',
     icon: Icons.image_rounded,
     image: 'assets/images/comminication-vi.jpg',
-    page: VisualScreen(),
-    tags: ['Visuel'],
-    colors: [Color(0xFF1A5C8E), Color(0xFF3F88B5)],
+    page: const VisualScreen(),
+    tags: const ['Sary'],
+    colors: const [Color(0xFF1A5C8E), Color(0xFF3F88B5)],
   ),
 ];
 
@@ -181,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   late final CurvedAnimation _chipsIn;
   late final CurvedAnimation _navIn;
 
-  String _filter = 'Tout';
+  String _filter = 'Rehetra';
   int _nav = 0;
   final Set<int> _fav = {};
   bool _hasUnreadNotifications = true;
@@ -266,8 +267,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   List<int> get _visible => [
         for (var i = 0; i < _features.length; i++)
-          if (_filter == 'Tout' ||
-              (_filter == 'Favoris' && _fav.contains(i)) ||
+          if (_filter == 'Rehetra' ||
+              (_filter == 'Tiana' && _fav.contains(i)) ||
               _features[i].tags.contains(_filter))
             i,
       ];
@@ -314,7 +315,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           final f = _filters[i];
           return _FilterChip(
             label: f,
-            favorite: f == 'Favoris',
+            favorite: f == 'Tiana',
             selected: _filter == f,
             onTap: () => _setFilter(f),
           );

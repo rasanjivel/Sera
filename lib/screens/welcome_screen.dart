@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:sera/screens/home_screen.dart';
 
 import '../services/sera_app_api.dart';
 import '../services/sera_auth_api.dart';
