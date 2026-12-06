@@ -1,9 +1,21 @@
 import 'package:dart_frog/dart_frog.dart';
 import 'package:sera_api/auth/auth_service.dart';
 
+const _corsHeaders = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'Content-Type',
+  'access-control-allow-methods': 'POST, OPTIONS',
+};
+
 Future<Response> onRequest(RequestContext context) async {
-  if (context.request.method.toUpperCase() != 'POST') {
-    return Response(statusCode: 405, headers: const {'allow': 'POST'});
+  if (context.request.method == HttpMethod.options) {
+    return Response(statusCode: 204, headers: _corsHeaders);
+  }
+  if (context.request.method != HttpMethod.post) {
+    return Response(
+      statusCode: 405,
+      headers: {..._corsHeaders, 'allow': 'POST'},
+    );
   }
 
   try {
@@ -11,6 +23,7 @@ Future<Response> onRequest(RequestContext context) async {
     if (body is! Map) {
       return Response.json(
         statusCode: 400,
+        headers: _corsHeaders,
         body: {
           'error': {
             'code': 'invalid_json',
@@ -28,10 +41,15 @@ Future<Response> onRequest(RequestContext context) async {
       acceptedTerms: body['acceptedTerms'] == true,
     );
 
-    return Response.json(statusCode: 201, body: {'user': user.toJson()});
+    return Response.json(
+      statusCode: 201,
+      headers: _corsHeaders,
+      body: {'user': user.toJson()},
+    );
   } on AuthException catch (error) {
     return Response.json(
       statusCode: error.statusCode,
+      headers: _corsHeaders,
       body: {
         'error': {'code': error.code, 'message': error.message},
       },
@@ -39,6 +57,7 @@ Future<Response> onRequest(RequestContext context) async {
   } on FormatException {
     return Response.json(
       statusCode: 400,
+      headers: _corsHeaders,
       body: {
         'error': {
           'code': 'invalid_json',

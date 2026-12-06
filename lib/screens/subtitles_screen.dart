@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -28,19 +29,29 @@ class _SubtitlesScreenState extends State<SubtitlesScreen> {
   }
 
   Future<void> _init() async {
-    _ready = await _stt.initialize(
-      onStatus: (s) {
-        // La reconnaissance s'arrête seule après un silence : on relance.
-        if ((s == 'done' || s == 'notListening') && _running && mounted) {
-          Future.delayed(const Duration(milliseconds: 300), _listen);
-        }
-      },
-      onError: (_) {
-        if (_running && mounted) {
-          Future.delayed(const Duration(seconds: 1), _listen);
-        }
-      },
-    );
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.linux) {
+      _ready = false;
+      if (mounted) setState(() {});
+      return;
+    }
+
+    try {
+      _ready = await _stt.initialize(
+        onStatus: (s) {
+          // La reconnaissance s'arrête seule après un silence : on relance.
+          if ((s == 'done' || s == 'notListening') && _running && mounted) {
+            Future.delayed(const Duration(milliseconds: 300), _listen);
+          }
+        },
+        onError: (_) {
+          if (_running && mounted) {
+            Future.delayed(const Duration(seconds: 1), _listen);
+          }
+        },
+      );
+    } catch (_) {
+      _ready = false;
+    }
     if (mounted) setState(() {});
   }
 
@@ -70,6 +81,16 @@ class _SubtitlesScreenState extends State<SubtitlesScreen> {
   }
 
   void _toggle() {
+    if (!_ready) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content:
+              Text('La reconnaissance vocale n’est pas disponible sur Linux.'),
+        ),
+      );
+      return;
+    }
+
     if (_running) {
       _running = false;
       _stt.stop();
@@ -100,8 +121,8 @@ class _SubtitlesScreenState extends State<SubtitlesScreen> {
             tooltip: 'Copier les notes',
             onPressed: () {
               Clipboard.setData(ClipboardData(text: '$_final $_partial'));
-              ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Notes copiées')));
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('Notes copiées')));
             },
           ),
           IconButton(

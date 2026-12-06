@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/sera_auth_api.dart';
 import 'home_screen.dart';
 
 const String kLogoAsset = 'assets/images/logo_S.png';
@@ -1282,15 +1283,26 @@ class _LoginScreenState extends State<LoginScreen> {
     HapticFeedback.lightImpact();
     setState(() => _loading = true);
 
-    // TODO : remplacer par l'appel réel à l'API d'authentification.
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
-
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (widget.onSuccess != null) {
-      widget.onSuccess!();
-    } else {
-      Navigator.of(context).pushReplacement(seraRoute(const HomeScreen()));
+    try {
+      await const SeraAuthApi().login(
+        email: _email.text.trim(),
+        password: _password.text,
+      );
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (widget.onSuccess != null) {
+        widget.onSuccess!();
+      } else {
+        Navigator.of(context).pushReplacement(seraRoute(const HomeScreen()));
+      }
+    } on SeraApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      seraSnack(context, error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      seraSnack(context, 'Tsy afaka mifandray amin’ny serveur.');
     }
   }
 
@@ -1475,16 +1487,29 @@ class _SignUpScreenState extends State<SignUpScreen> {
     HapticFeedback.lightImpact();
     setState(() => _loading = true);
 
-    // TODO : remplacer par l'appel réel à l'API d'inscription.
-    await Future<void>.delayed(const Duration(milliseconds: 1600));
-
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (widget.onSuccess != null) {
-      widget.onSuccess!();
-    } else {
-      seraSnack(context, 'Voaforona soa aman-tsara ny kaontinao!');
-      _goLogin();
+    try {
+      await const SeraAuthApi().register(
+        name: _name.text.trim(),
+        email: _email.text.trim(),
+        phone: _phone.text,
+        password: _password.text,
+      );
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (widget.onSuccess != null) {
+        widget.onSuccess!();
+      } else {
+        seraSnack(context, 'Voaforona soa aman-tsara ny kaontinao!');
+        _goLogin();
+      }
+    } on SeraApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      seraSnack(context, error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      seraSnack(context, 'Tsy afaka mifandray amin’ny serveur.');
     }
   }
 

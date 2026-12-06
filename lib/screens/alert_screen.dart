@@ -1,11 +1,4 @@
-<<<<<<< HEAD
-import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:noise_meter/noise_meter.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:vibration/vibration.dart';
-=======
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -164,7 +157,6 @@ const _alerts = [
 ];
 
 // ---------- Page ----------
->>>>>>> e7ec1fc93579b8cad8b23b08493e7d6f10b44d66
 
 class AlertScreen extends StatefulWidget {
   /// Numéro de la personne de confiance (facultatif).

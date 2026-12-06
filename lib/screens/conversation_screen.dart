@@ -1,12 +1,8 @@
-<<<<<<< HEAD
-import 'package:material_ui/material_ui.dart';
-=======
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
->>>>>>> e7ec1fc93579b8cad8b23b08493e7d6f10b44d66
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -97,8 +93,8 @@ class _ConversationScreenState extends State<ConversationScreen>
   // Le volume ne redessine que le micro, pas tout l'écran.
   final _level = ValueNotifier<double>(0);
 
-  late final AnimationController _anim = AnimationController(
-      vsync: this, duration: const Duration(seconds: 4));
+  late final AnimationController _anim =
+      AnimationController(vsync: this, duration: const Duration(seconds: 4));
 
   Timer? _restart;
   List<LocaleName> _locales = [];

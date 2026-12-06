@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'sera_ui.dart';
-import 'signup_screen.dart';
+import '../services/sera_auth_api.dart';
+import 'welcome_screen.dart' hide LoginScreen, SignUpScreen;
+import 'Signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.onSuccess, this.onSignUp});
@@ -54,15 +55,26 @@ class _LoginScreenState extends State<LoginScreen> {
     HapticFeedback.lightImpact();
     setState(() => _loading = true);
 
-    // TODO : remplacer par l'appel réel à l'API d'authentification.
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
-
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (widget.onSuccess != null) {
-      widget.onSuccess!();
-    } else {
-      seraSnack(context, 'Tafiditra soa aman-tsara!');
+    try {
+      await const SeraAuthApi().login(
+        email: _email.text.trim(),
+        password: _password.text,
+      );
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (widget.onSuccess != null) {
+        widget.onSuccess!();
+      } else {
+        seraSnack(context, 'Tafiditra soa aman-tsara!');
+      }
+    } on SeraApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      seraSnack(context, error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      seraSnack(context, 'Tsy afaka mifandray amin’ny serveur.');
     }
   }
 

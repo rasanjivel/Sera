@@ -47,7 +47,7 @@ class _SignScreenState extends State<SignScreen> {
       likes: 1600,
       comments: 143,
       shares: 81,
-      colors: [Color(0xFFE8A9CF), Color(0xFF8E9BD6)],
+      colors: [const Color(0xFFE8A9CF), const Color(0xFF8E9BD6)],
     ),
     SignPost(
       author: 'Sam Rivers',
@@ -57,7 +57,7 @@ class _SignScreenState extends State<SignScreen> {
       likes: 940,
       comments: 67,
       shares: 40,
-      colors: [Color(0xFF9CC9E8), Color(0xFF6C8EDB)],
+      colors: [const Color(0xFF9CC9E8), const Color(0xFF6C8EDB)],
     ),
     SignPost(
       author: 'Aina Rakoto',
@@ -67,7 +67,7 @@ class _SignScreenState extends State<SignScreen> {
       likes: 3100,
       comments: 320,
       shares: 210,
-      colors: [Color(0xFFF2B8A2), Color(0xFFD97BA6)],
+      colors: [const Color(0xFFF2B8A2), const Color(0xFFD97BA6)],
       aiGenerated: true,
     ),
     SignPost(
@@ -78,7 +78,7 @@ class _SignScreenState extends State<SignScreen> {
       likes: 5200,
       comments: 410,
       shares: 530,
-      colors: [Color(0xFFB7E0C2), Color(0xFF5FA8A0)],
+      colors: [const Color(0xFFB7E0C2), const Color(0xFF5FA8A0)],
     ),
   ];
 

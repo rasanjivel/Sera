@@ -640,26 +640,6 @@ class _DetailPageState extends State<_DetailPage>
     final p = widget.phrase;
     final cat = _catOf(p.cat);
     return Scaffold(
-<<<<<<< HEAD
-      appBar: AppBar(title: const Text('Communication visuelle')),
-      body: GridView.builder(
-        padding: const EdgeInsets.all(12),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3, mainAxisSpacing: 10, crossAxisSpacing: 10),
-        itemCount: _pictos.length,
-        itemBuilder: (_, i) {
-          final p = _pictos[i];
-          return Material(
-            color: p.color.withValues(alpha: .15),
-            borderRadius: BorderRadius.circular(16),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => _show(p),
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-=======
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -685,7 +665,6 @@ class _DetailPageState extends State<_DetailPage>
                 height: 260,
                 child: Stack(
                   alignment: Alignment.center,
->>>>>>> e7ec1fc93579b8cad8b23b08493e7d6f10b44d66
                   children: [
                     AnimatedBuilder(
                       animation: _pulse,
@@ -828,17 +807,17 @@ class _Pressable extends StatefulWidget {
 }
 
 class _PressableState extends State<_Pressable> {
-  bool _down = false;
+  bool down = false;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown: (_) => setState(() => _down = true),
-      onTapUp: (_) => setState(() => _down = false),
-      onTapCancel: () => setState(() => _down = false),
+      onTapDown: (_) => setState(() => down = true),
+      onTapUp: (_) => setState(() => down = false),
+      onTapCancel: () => setState(() => down = false),
       onTap: widget.onTap,
       child: AnimatedScale(
-        scale: _down ? .97 : 1,
+        scale: down ? .97 : 1,
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         child: widget.child,

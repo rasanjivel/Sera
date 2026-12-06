@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _ink = Color(0xFF111827);
 const _grey = Color(0xFF6B7280);
@@ -439,7 +439,7 @@ class _Card extends StatelessWidget {
         border: Border.all(color: const Color(0xFFEDEDF1)),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(.08),
+              color: Colors.black.withValues(alpha: .08),
               blurRadius: 10,
               offset: const Offset(0, 4)),
         ],
@@ -483,7 +483,7 @@ class _Row extends StatelessWidget {
               if (isToggle)
                 Switch(
                   value: item.toggle!,
-                  activeColor: Colors.white,
+                  activeThumbColor: Colors.white,
                   activeTrackColor: _blue,
                   onChanged: item.onToggle,
                 )
