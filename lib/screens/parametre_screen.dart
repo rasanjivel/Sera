@@ -38,13 +38,13 @@ class _ParametreScreenState extends State<ParametreScreen> {
 
   String _theme = 'Clair';
   String _vibIntensity = 'Moyenne';
-  String _lang = 'Français';
+  String _lang = 'Malagasy';
   String _signLang = 'LSF';
   String _transLang = 'Malagasy';
   double _textScale = 1.0;
   double _voiceSpeed = 0.5;
   String _emergencyMsg =
-      'Je suis sourd(e). Merci de m\'écrire ou de me montrer ce que vous voulez dire.';
+      'Marenina aho. Soraty azafady na asehoy ahy izay tianao holazaina.';
 
   final List<Map<String, String>> _contacts = [
     {'id': 'contact-1', 'name': 'Famille', 'tel': ''},
@@ -388,40 +388,34 @@ class _ParametreScreenState extends State<ParametreScreen> {
 
   Map<String, List<_Item>> _sections() => {
         'Alertes': [
-          _Item(Icons.vibration, 'Vibration',
-              toggle: _vibration,
+          _Item(Icons.vibration, 'Vibration', toggle: _vibration,
               onToggle: (v) {
-                setState(() => _vibration = v);
-                _saveSetting('vibration', v);
-              }),
+            setState(() => _vibration = v);
+            _saveSetting('vibration', v);
+          }),
           _Item(Icons.tune, 'Intensité de vibration',
               value: _vibIntensity,
-              onTap: () => _pick(
-                  'Intensité de vibration',
-                  ['Faible', 'Moyenne', 'Forte'],
-                  _vibIntensity,
-                  (v) {
+              onTap: () => _pick('Intensité de vibration',
+                      ['Faible', 'Moyenne', 'Forte'], _vibIntensity, (v) {
                     _vibIntensity = v;
                     _saveSetting('vibrationIntensity', v);
                   })),
-          _Item(Icons.flashlight_on_outlined, 'Flash lumineux',
-              toggle: _flash,
+          _Item(Icons.flashlight_on_outlined, 'Flash lumineux', toggle: _flash,
               onToggle: (v) {
-                setState(() => _flash = v);
-                _saveSetting('flash', v);
-              }),
+            setState(() => _flash = v);
+            _saveSetting('flash', v);
+          }),
           _Item(Icons.notifications_active_outlined, 'Alerte plein écran',
-              toggle: _fullScreenAlert,
-              onToggle: (v) {
-                setState(() => _fullScreenAlert = v);
-                _saveSetting('fullScreenAlert', v);
-              }),
+              toggle: _fullScreenAlert, onToggle: (v) {
+            setState(() => _fullScreenAlert = v);
+            _saveSetting('fullScreenAlert', v);
+          }),
         ],
         'Affichage': [
           _Item(Icons.contrast, 'Thème',
               value: _theme,
-              onTap: () => _pick('Thème', ['Clair', 'Sombre', 'Automatique'],
-                  _theme, (v) {
+              onTap: () => _pick(
+                      'Thème', ['Clair', 'Sombre', 'Automatique'], _theme, (v) {
                     _theme = v;
                     _saveSetting('theme', v);
                   })),
@@ -438,56 +432,44 @@ class _ParametreScreenState extends State<ParametreScreen> {
                     onChanged: (v) => _textScale = v,
                     onChangeEnd: (v) => _saveSetting('textScale', v),
                   )),
-          _Item(Icons.invert_colors, 'Contraste élevé',
-              toggle: _highContrast,
+          _Item(Icons.invert_colors, 'Contraste élevé', toggle: _highContrast,
               onToggle: (v) {
-                setState(() => _highContrast = v);
-                _saveSetting('highContrast', v);
-              }),
+            setState(() => _highContrast = v);
+            _saveSetting('highContrast', v);
+          }),
           _Item(Icons.slow_motion_video, 'Réduire les animations',
-              toggle: _reduceMotion,
-              onToggle: (v) {
-                setState(() => _reduceMotion = v);
-                _saveSetting('reduceMotion', v);
-              }),
+              toggle: _reduceMotion, onToggle: (v) {
+            setState(() => _reduceMotion = v);
+            _saveSetting('reduceMotion', v);
+          }),
         ],
         'Communication': [
           _Item(Icons.language, 'Langue de l\'application',
               value: _lang,
-              onTap: () => _pick(
-                  'Langue de l\'application',
-                  ['Français', 'Malagasy', 'English'],
-                  _lang,
-                  (v) {
+              onTap: () => _pick('Langue de l\'application',
+                      ['Français', 'Malagasy', 'English'], _lang, (v) {
                     _lang = v;
                     _saveSetting('language', v);
                   })),
           _Item(Icons.translate, 'Traduction affichée',
               value: _transLang,
-              onTap: () => _pick(
-                  'Traduction affichée',
-                  ['Malagasy', 'English', 'Aucune'],
-                  _transLang,
-                  (v) {
+              onTap: () => _pick('Traduction affichée',
+                      ['Malagasy', 'English', 'Aucune'], _transLang, (v) {
                     _transLang = v;
                     _saveSetting('translationLanguage', v);
                   })),
           _Item(Icons.sign_language, 'Langue des signes',
               value: _signLang,
-              onTap: () => _pick(
-                  'Langue des signes',
-                  ['LSF', 'LSM', 'ASL', 'BSL'],
-                  _signLang,
-                  (v) {
+              onTap: () => _pick('Langue des signes',
+                      ['LSF', 'LSM', 'ASL', 'BSL'], _signLang, (v) {
                     _signLang = v;
                     _saveSetting('signLanguage', v);
                   })),
-          _Item(Icons.record_voice_over, 'Lecture vocale',
-              toggle: _voiceOn,
+          _Item(Icons.record_voice_over, 'Lecture vocale', toggle: _voiceOn,
               onToggle: (v) {
-                setState(() => _voiceOn = v);
-                _saveSetting('voiceOn', v);
-              }),
+            setState(() => _voiceOn = v);
+            _saveSetting('voiceOn', v);
+          }),
           _Item(Icons.speed, 'Vitesse de la voix',
               value: _speedLabel,
               onTap: () => _sliderSheet(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter/foundation.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../services/sera_app_api.dart';
@@ -101,7 +102,7 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   Timer? _restart;
   List<LocaleName> _locales = [];
-  _Lang _lang = _Lang.fr;
+  _Lang _lang = _Lang.mg;
   bool _ready = false;
   bool _listening = false; // l'utilisateur veut écouter
   bool _typing = false;
@@ -160,6 +161,12 @@ class _ConversationScreenState extends State<ConversationScreen>
       return;
     }
 
+    final permission = await Permission.microphone.request();
+    if (!permission.isGranted) {
+      if (mounted) _snack(_lang.noMic);
+      return;
+    }
+
     try {
       _ready = await _stt.initialize(
         onStatus: (s) {
@@ -210,8 +217,16 @@ class _ConversationScreenState extends State<ConversationScreen>
       return;
     }
     if (!_ready) {
-      _snack(_lang.noMic);
-      return;
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        _snack(_lang.noMic);
+        return;
+      }
+      await _init();
+      if (!_ready) {
+        _snack(_lang.noMic);
+        return;
+      }
     }
     // Sans ce contrôle, le téléphone transcrirait dans une autre langue.
     if (_sttLocale(_lang) == null) {
@@ -229,10 +244,12 @@ class _ConversationScreenState extends State<ConversationScreen>
     final session = ++_session;
     try {
       await _stt.listen(
-        localeId: _sttLocale(_lang),
-        pauseFor: const Duration(seconds: 5),
         listenOptions: SpeechListenOptions(
-            partialResults: true, listenMode: ListenMode.dictation),
+          partialResults: true,
+          listenMode: ListenMode.dictation,
+          localeId: _sttLocale(_lang),
+          pauseFor: const Duration(seconds: 5),
+        ),
         onSoundLevelChange: _onLevel,
         onResult: (r) {
           if (!mounted || session != _session) return;
@@ -337,9 +354,20 @@ class _ConversationScreenState extends State<ConversationScreen>
           )
           .catchError((_) => <String, dynamic>{});
 
-      final available = await _tts.isLanguageAvailable(_lang.tag);
-      if (available == true) {
-        await _tts.setLanguage(_lang.tag);
+      final candidates = <String>{
+        _lang.tag,
+        _lang.tag.replaceAll('-', '_'),
+        _lang.code,
+      };
+      String? voiceLocale;
+      for (final candidate in candidates) {
+        if (await _tts.isLanguageAvailable(candidate) == true) {
+          voiceLocale = candidate;
+          break;
+        }
+      }
+      if (voiceLocale != null) {
+        await _tts.setLanguage(voiceLocale);
         await _tts.setSpeechRate(_voiceSpeed);
         await _tts.speak(t);
       } else {

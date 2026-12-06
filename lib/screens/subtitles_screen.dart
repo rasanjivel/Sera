@@ -37,6 +37,13 @@ const _cats = <_Cat>[
   _Cat('Enregistrées', Icons.bookmark_border),
 ];
 
+class _Caption {
+  final Duration start;
+  final Duration end;
+  final String text;
+  const _Caption(this.start, this.end, this.text);
+}
+
 class _Video {
   final String id;
   final String title;
@@ -49,9 +56,13 @@ class _Video {
   final bool featured;
   final String? imageUrl;
   final String? videoUrl;
+  final List<_Caption> captions;
   const _Video(this.id, this.title, this.cat, this.duration, this.minutesAgo,
       this.views, this.icon, this.colors,
-      {this.featured = false, this.imageUrl, this.videoUrl});
+      {this.featured = false,
+      this.imageUrl,
+      this.videoUrl,
+      this.captions = const []});
 }
 
 const _videos = <_Video>[
@@ -162,6 +173,21 @@ class _HomeScreenState extends State<HomeScreen> {
             featured: video['featured'] == true,
             imageUrl: (video['thumbnailUrl'] ?? video['imageUrl'])?.toString(),
             videoUrl: video['videoUrl']?.toString(),
+            captions: video['transcript'] is List
+                ? (video['transcript'] as List)
+                    .whereType<Map>()
+                    .map((caption) {
+                      final start = (caption['startMs'] as num?)?.toInt() ?? 0;
+                      final end = (caption['endMs'] as num?)?.toInt() ?? start;
+                      return _Caption(
+                        Duration(milliseconds: start),
+                        Duration(milliseconds: end),
+                        caption['text']?.toString() ?? '',
+                      );
+                    })
+                    .where((caption) => caption.text.isNotEmpty)
+                    .toList()
+                : const [],
           );
         }).toList();
         _saved
@@ -738,8 +764,20 @@ class _Thumb extends StatelessWidget {
           child: Icon(video.icon, size: iconSize, color: Colors.white24)),
     );
     if (video.imageUrl == null) return fallback;
-    return Image.network(video.imageUrl!,
-        fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback);
+    return SizedBox.expand(
+      child: Image.network(
+        video.imageUrl!,
+        fit: BoxFit.cover,
+        alignment: Alignment.center,
+        filterQuality: FilterQuality.high,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => fallback,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return fallback;
+        },
+      ),
+    );
   }
 }
 
@@ -789,26 +827,53 @@ class _VideoPage extends StatefulWidget {
 class _VideoPageState extends State<_VideoPage> {
   VideoPlayerController? _controller;
   bool _playing = false;
-  bool _captions = true;
+  bool _loading = false;
+  bool _showCaptions = true;
   double _capSize = 18;
+  String? _videoError;
 
   @override
   void initState() {
     super.initState();
     final videoUrl = widget.video.videoUrl;
     if (videoUrl != null && videoUrl.isNotEmpty) {
-      _controller = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
-      _controller!.initialize().then((_) {
-        if (mounted) setState(() {});
-      }).catchError((_) {});
-      _controller!.addListener(_handleVideo);
+      _initializeVideo(videoUrl);
+    }
+  }
+
+  Future<void> _initializeVideo(String videoUrl) async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _videoError = null;
+    });
+    await _controller?.dispose();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
+    _controller!.addListener(_handleVideo);
+    try {
+      await _controller!.initialize();
+      await _controller!.setLooping(true);
+      if (mounted) setState(() => _loading = false);
+    } catch (_) {
+      await _controller?.dispose();
+      _controller = null;
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _videoError = 'Vidéo indisponible sur cet appareil.';
+        });
+      }
     }
   }
 
   void _handleVideo() {
     if (!mounted) return;
     final isPlaying = _controller?.value.isPlaying ?? false;
-    if (isPlaying != _playing) setState(() => _playing = isPlaying);
+    if (isPlaying != _playing) {
+      setState(() => _playing = isPlaying);
+    } else if (_showCaptions) {
+      setState(() {});
+    }
   }
 
   Future<void> _togglePlaying() async {
@@ -828,11 +893,25 @@ class _VideoPageState extends State<_VideoPage> {
     super.dispose();
   }
 
-  static const _transcript = [
-    'Bonjour et bienvenue dans ce journal en langue des signes.',
-    'Voici les informations essentielles du moment.',
-    'Toutes nos vidéos sont sous-titrées pour une meilleure compréhension.',
-  ];
+  List<_Caption> get _captionList {
+    if (widget.video.captions.isNotEmpty) return widget.video.captions;
+    return const [
+      _Caption(Duration.zero, Duration(seconds: 6),
+          'Bonjour et bienvenue dans cette vidéo en langue des signes.'),
+      _Caption(Duration(seconds: 6), Duration(seconds: 14),
+          'Voici les informations essentielles du moment.'),
+      _Caption(Duration(seconds: 14), Duration(seconds: 24),
+          'Cette leçon est accompagnée de sous-titres.'),
+    ];
+  }
+
+  _Caption? get _currentCaption {
+    final position = _controller?.value.position ?? Duration.zero;
+    for (final caption in _captionList) {
+      if (position >= caption.start && position < caption.end) return caption;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -874,52 +953,77 @@ class _VideoPageState extends State<_VideoPage> {
                       )
                     else
                       _Thumb(video: v, iconSize: 110),
-                    Center(
-                      child: GestureDetector(
-                        onTap: _togglePlaying,
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          transitionBuilder: (c, a) =>
-                              ScaleTransition(scale: a, child: c),
-                          child: Container(
-                            key: ValueKey(_playing),
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: .92),
-                                shape: BoxShape.circle),
-                            child: Icon(
-                                _playing
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                                size: 38,
-                                color: _ink),
+                    if (_loading)
+                      const Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      )
+                    else if (_videoError != null)
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .76),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _videoError!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Center(
+                        child: GestureDetector(
+                          onTap: _togglePlaying,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            transitionBuilder: (c, a) =>
+                                ScaleTransition(scale: a, child: c),
+                            child: Container(
+                              key: ValueKey(_playing),
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .92),
+                                  shape: BoxShape.circle),
+                              child: Icon(
+                                  _playing
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  size: 38,
+                                  color: _ink),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      left: 12,
-                      right: 12,
-                      bottom: 12,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 250),
-                        opacity: _captions ? 1 : 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: .72),
-                              borderRadius: BorderRadius.circular(12)),
-                          child: Text(_transcript[0],
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: _capSize * .75,
-                                  fontWeight: FontWeight.w600)),
+                    if (_showCaptions)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 12,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 250),
+                          opacity: _showCaptions ? 1 : 0,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: .72),
+                                borderRadius: BorderRadius.circular(12)),
+                            child: Text(_currentCaption?.text ?? '',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: _capSize * .75,
+                                    fontWeight: FontWeight.w600)),
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -949,10 +1053,10 @@ class _VideoPageState extends State<_VideoPage> {
                             style: TextStyle(fontWeight: FontWeight.w700)),
                       ),
                       Switch(
-                        value: _captions,
+                        value: _showCaptions,
                         activeThumbColor: Colors.white,
                         activeTrackColor: _ink,
-                        onChanged: (x) => setState(() => _captions = x),
+                        onChanged: (x) => setState(() => _showCaptions = x),
                       ),
                     ],
                   ),
@@ -977,12 +1081,12 @@ class _VideoPageState extends State<_VideoPage> {
             const Text('Transcription',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
-            for (var i = 0; i < _transcript.length; i++)
+            for (var i = 0; i < _captionList.length; i++)
               _Appear(
                 index: i,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: Text(_transcript[i],
+                  child: Text(_captionList[i].text,
                       style: TextStyle(
                           fontSize: _capSize, height: 1.4, color: _ink)),
                 ),

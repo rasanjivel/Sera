@@ -174,7 +174,7 @@ class _VisualScreenState extends State<VisualScreen> {
 
   String _query = '';
   String _cat = 'all';
-  String _voice = 'fr'; // 'fr' ou 'mg'
+  String _voice = 'mg';
   String? _speaking;
   String? _mgCode;
   bool _warnedMg = false;
@@ -216,6 +216,16 @@ class _VisualScreenState extends State<VisualScreen> {
       }
       if (settingsData['voiceOn'] is bool) {
         _voiceOn = settingsData['voiceOn'] as bool;
+      }
+      if (settingsData['language'] is String) {
+        final language = settingsData['language'] as String;
+        setState(() {
+          _voice = language == 'Malagasy'
+              ? 'mg'
+              : language == 'English'
+                  ? 'fr'
+                  : 'fr';
+        });
       }
     } catch (_) {}
   }
@@ -310,8 +320,11 @@ class _VisualScreenState extends State<VisualScreen> {
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 380),
         reverseTransitionDuration: const Duration(milliseconds: 280),
-        pageBuilder: (_, __, ___) =>
-            _DetailPage(phrase: p, onSpeak: (l) => _say(p, l)),
+        pageBuilder: (_, __, ___) => _DetailPage(
+          phrase: p,
+          voice: _voice,
+          onSpeak: (l) => _say(p, l),
+        ),
         transitionsBuilder: (_, anim, __, child) {
           final curved =
               CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
@@ -363,7 +376,7 @@ class _VisualScreenState extends State<VisualScreen> {
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
-                      'Communication visuelle',
+                      'Fifandraisana hita maso',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -378,7 +391,7 @@ class _VisualScreenState extends State<VisualScreen> {
             ),
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 4, 20, 14),
-              child: Text('Touchez un message pour l\'afficher et l\'entendre',
+              child: Text('Tsindrio ny hafatra mba hampisehoana sy henoina azy',
                   style: TextStyle(color: Colors.black54)),
             ),
             _buildSearch(),
@@ -403,6 +416,7 @@ class _VisualScreenState extends State<VisualScreen> {
                             index: i,
                             child: _PhraseCard(
                               phrase: p,
+                              voice: _voice,
                               speaking: _speaking != null &&
                                   (_speaking == p.fr ||
                                       _speaking == p.mg.split(' / ').first),
@@ -441,7 +455,7 @@ class _VisualScreenState extends State<VisualScreen> {
             _fetchFilteredFromBackend();
           },
           decoration: InputDecoration(
-            hintText: 'Rechercher un mot (français ou malagasy)…',
+            hintText: 'Mitadiava teny (malagasy na frantsay)…',
             hintStyle: const TextStyle(fontSize: 14, color: Colors.black38),
             prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: AnimatedSwitcher(
@@ -594,11 +608,13 @@ class _VisualScreenState extends State<VisualScreen> {
 
 class _PhraseCard extends StatelessWidget {
   final _P phrase;
+  final String voice;
   final bool speaking;
   final VoidCallback onTap;
   final VoidCallback onSpeak;
   const _PhraseCard({
     required this.phrase,
+    required this.voice,
     required this.speaking,
     required this.onTap,
     required this.onSpeak,
@@ -626,14 +642,17 @@ class _PhraseCard extends StatelessWidget {
           children: [
             Hero(
               tag: 'icon_${phrase.fr}',
-              child: Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: cat.color.withOpacity(.14),
-                  borderRadius: BorderRadius.circular(16),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  width: 68,
+                  height: 68,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: cat.color.withValues(alpha: .14),
+                  ),
+                  child: Icon(phrase.icon, size: 34, color: cat.color),
                 ),
-                child: Icon(phrase.icon, size: 30, color: cat.color),
               ),
             ),
             const SizedBox(width: 14),
@@ -641,11 +660,11 @@ class _PhraseCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(phrase.fr,
+                  Text(voice == 'mg' ? phrase.mg : phrase.fr,
                       style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 2),
-                  Text(phrase.mg,
+                  Text(voice == 'mg' ? phrase.fr : phrase.mg,
                       style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -698,8 +717,10 @@ class _PhraseCard extends StatelessWidget {
 
 class _DetailPage extends StatefulWidget {
   final _P phrase;
+  final String voice;
   final void Function(String lang) onSpeak;
-  const _DetailPage({required this.phrase, required this.onSpeak});
+  const _DetailPage(
+      {required this.phrase, required this.voice, required this.onSpeak});
   @override
   State<_DetailPage> createState() => _DetailPageState();
 }
@@ -777,7 +798,7 @@ class _DetailPageState extends State<_DetailPage>
                 index: 1,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(p.fr,
+                  child: Text(widget.voice == 'mg' ? p.mg : p.fr,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           fontSize: 40,
@@ -790,7 +811,7 @@ class _DetailPageState extends State<_DetailPage>
                 index: 2,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(p.mg,
+                  child: Text(widget.voice == 'mg' ? p.fr : p.mg,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           fontSize: 28,

@@ -83,7 +83,7 @@ class SeraAppApi {
 
   Future<Map<String, dynamic>> conversationMessages({
     String? text,
-    String language = 'fr',
+    String language = 'mg',
     bool spoken = false,
     bool clear = false,
   }) async {
