@@ -514,24 +514,73 @@ class _PostCard extends StatefulWidget {
 
 class _PostCardState extends State<_PostCard> {
   VideoPlayerController? _controller;
+  bool _videoLoading = false;
+  bool _videoError = false;
 
   @override
   void initState() {
     super.initState();
-    final videoUrl = widget.post.videoUrl;
-    if (videoUrl != null && videoUrl.isNotEmpty) {
-      _controller = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
-      _controller!.initialize().then((_) {
-        if (mounted) {
-          setState(() {});
-          _controller!.setLooping(true);
-        }
-      }).catchError((_) {});
+    _initializeVideo();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PostCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.post.videoUrl != widget.post.videoUrl) {
+      _initializeVideo();
     }
+  }
+
+  void _handleVideoUpdate() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _initializeVideo() async {
+    final videoUrl = widget.post.videoUrl;
+    if (videoUrl == null || videoUrl.isEmpty) return;
+
+    if (mounted) {
+      setState(() {
+        _videoLoading = true;
+        _videoError = false;
+      });
+    }
+    _controller?.removeListener(_handleVideoUpdate);
+    await _controller?.dispose();
+    final controller = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
+    controller.addListener(_handleVideoUpdate);
+    _controller = controller;
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      if (mounted) setState(() => _videoLoading = false);
+    } catch (_) {
+      controller.removeListener(_handleVideoUpdate);
+      await controller.dispose();
+      if (identical(_controller, controller)) _controller = null;
+      if (mounted) {
+        setState(() {
+          _videoLoading = false;
+          _videoError = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _togglePlayback() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (controller.value.isPlaying) {
+      await controller.pause();
+    } else {
+      await controller.play();
+    }
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _controller?.removeListener(_handleVideoUpdate);
     _controller?.dispose();
     super.dispose();
   }
@@ -550,16 +599,11 @@ class _PostCardState extends State<_PostCard> {
           children: [
             if (_controller?.value.isInitialized ?? false)
               GestureDetector(
-                onTap: () {
-                  setState(() {
-                    if (_controller!.value.isPlaying) {
-                      _controller!.pause();
-                    } else {
-                      _controller!.play();
-                    }
-                  });
-                },
-                child: VideoPlayer(_controller!),
+                onTap: _togglePlayback,
+                child: AspectRatio(
+                  aspectRatio: _controller!.value.aspectRatio,
+                  child: VideoPlayer(_controller!),
+                ),
               )
             else if (post.thumbnailUrl != null && post.thumbnailUrl!.isNotEmpty)
               Image.network(
@@ -591,6 +635,44 @@ class _PostCardState extends State<_PostCard> {
                 child: const Center(
                   child: Icon(Icons.sign_language_rounded,
                       size: 120, color: Colors.white70),
+                ),
+              ),
+            if (_videoLoading)
+              const Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              ),
+            if (_videoError)
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Vidéo indisponible',
+                        style: TextStyle(color: Colors.white)),
+                    IconButton(
+                      onPressed: _initializeVideo,
+                      icon: const Icon(Icons.refresh_rounded,
+                          color: Colors.white, size: 32),
+                      tooltip: 'Réessayer',
+                    ),
+                  ],
+                ),
+              ),
+            if (_controller?.value.isInitialized ?? false)
+              Center(
+                child: IconButton.filled(
+                  onPressed: _togglePlayback,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black54,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(64, 64),
+                  ),
+                  icon: Icon(
+                    _controller!.value.isPlaying
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    size: 36,
+                  ),
+                  tooltip: _controller!.value.isPlaying ? 'Pause' : 'Lire',
                 ),
               ),
             // Dégradé sombre en bas pour la lisibilité
