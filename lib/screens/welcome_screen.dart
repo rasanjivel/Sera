@@ -1137,7 +1137,7 @@ class SeraButton extends StatelessWidget {
                 )
               : Text(
                   label,
-                  key: const ValueKey('label'),
+                  key: ValueKey('label-$label'),
                   style: TextStyle(
                     color: foreground,
                     fontSize: 15,

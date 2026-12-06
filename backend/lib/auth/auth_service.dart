@@ -6,6 +6,16 @@ import 'package:crypto/crypto.dart';
 final authService = AuthService();
 
 final class AuthService {
+  AuthService() {
+    register(
+      name: 'Rakoto Test',
+      email: 'test@sera.mg',
+      phone: '0340000000',
+      password: 'secret1',
+      acceptedTerms: true,
+    );
+  }
+
   final Map<String, _Account> _accounts = {};
   final Random _secureRandom = Random.secure();
   var _nextUserId = 1;

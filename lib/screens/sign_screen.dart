@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/sera_app_api.dart';
+
 /// Modèle d'une publication vidéo en langue des signes.
 class SignPost {
   final String author;
@@ -82,6 +84,36 @@ class _SignScreenState extends State<SignScreen> {
     ),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    _loadPosts();
+  }
+
+  Future<void> _loadPosts() async {
+    try {
+      final data = await const SeraAppApi().signs();
+      final posts = data['posts'];
+      if (!mounted || posts is! List) return;
+      setState(() {
+        _posts
+          ..clear()
+          ..addAll(posts.whereType<Map>().map((post) => SignPost(
+                author: post['author']?.toString() ?? 'Moi',
+                title: post['title']?.toString() ?? '',
+                language: post['language']?.toString() ?? 'LSF',
+                views: (post['views'] as num?)?.toInt() ?? 0,
+                likes: (post['likes'] as num?)?.toInt() ?? 0,
+                comments: (post['comments'] as num?)?.toInt() ?? 0,
+                shares: (post['shares'] as num?)?.toInt() ?? 0,
+                liked: post['liked'] == true,
+                aiGenerated: post['aiGenerated'] == true,
+                colors: const [Color(0xFFD6B3F0), Color(0xFF8FA8E8)],
+              )));
+      });
+    } catch (_) {}
+  }
+
   List<SignPost> get _filtered {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return _posts;
@@ -146,8 +178,8 @@ class _SignScreenState extends State<SignScreen> {
                 controller: titleCtrl,
                 decoration: InputDecoration(
                   labelText: 'Titre',
-                  border:
-                      OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14)),
                 ),
               ),
               const SizedBox(height: 12),
@@ -172,7 +204,7 @@ class _SignScreenState extends State<SignScreen> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(30)),
                   ),
-                  onPressed: () {
+                  onPressed: () async {
                     if (titleCtrl.text.trim().isEmpty) return;
                     setState(() {
                       _posts.insert(
@@ -189,7 +221,11 @@ class _SignScreenState extends State<SignScreen> {
                         ),
                       );
                     });
-                    Navigator.pop(ctx);
+                    await const SeraAppApi().signs(
+                      title: titleCtrl.text.trim(),
+                      language: lang,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
                   },
                   child: const Text('Publier'),
                 ),
@@ -259,11 +295,17 @@ class _SignScreenState extends State<SignScreen> {
               itemBuilder: (_, i) => _PostCard(
                 post: posts[i],
                 fmt: _fmt,
-                onLike: () => setState(() {
+                onLike: () async {
                   final p = posts[i];
-                  p.liked = !p.liked;
-                  p.likes += p.liked ? 1 : -1;
-                }),
+                  setState(() {
+                    p.liked = !p.liked;
+                    p.likes += p.liked ? 1 : -1;
+                  });
+                  await const SeraAppApi().signInteraction(
+                    'sign-${i + 1}',
+                    'like',
+                  );
+                },
               ),
             ),
     );
@@ -327,7 +369,8 @@ class _PostCard extends StatelessWidget {
                       backgroundColor: Colors.white,
                       child: Text(post.author[0],
                           style: const TextStyle(
-                              color: Colors.black, fontWeight: FontWeight.w800)),
+                              color: Colors.black,
+                              fontWeight: FontWeight.w800)),
                     ),
                     const SizedBox(width: 8),
                     Text(post.author,
@@ -408,8 +451,8 @@ class _PostCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                           flex: 2,
-                          child: _CountBtn(Icons.share_outlined,
-                              fmt(post.shares))),
+                          child: _CountBtn(
+                              Icons.share_outlined, fmt(post.shares))),
                     ],
                   ),
                 ],
@@ -440,8 +483,7 @@ class _Pill extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: Colors.white),
           const SizedBox(width: 4),
-          Text(text,
-              style: const TextStyle(color: Colors.white, fontSize: 12)),
+          Text(text, style: const TextStyle(color: Colors.white, fontSize: 12)),
         ],
       ),
     );

@@ -4,7 +4,10 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+
+import '../services/sera_app_api.dart';
 
 // ---------- Couleurs ----------
 
@@ -115,6 +118,12 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 
   Future<void> _init() async {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.linux) {
+      _ready = false;
+      if (mounted) setState(() {});
+      return;
+    }
+
     try {
       _ready = await _stt.initialize(
         onStatus: (s) {
@@ -134,7 +143,9 @@ class _ConversationScreenState extends State<ConversationScreen>
         },
       );
       if (_ready) _locales = await _stt.locales();
-      await _tts.awaitSpeakCompletion(true);
+      if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
+        await _tts.awaitSpeakCompletion(true);
+      }
     } catch (e) {
       debugPrint('Initialisation vocale : $e');
     }
@@ -225,7 +236,13 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   void _commitPartial() {
     final t = _partial.trim();
-    if (t.isNotEmpty) _msgs.add(_Msg(t, false));
+    if (t.isNotEmpty) {
+      _msgs.add(_Msg(t, false));
+      const SeraAppApi().conversationMessages(
+        text: t,
+        language: _lang.code,
+      );
+    }
     _partial = '';
   }
 
@@ -242,6 +259,19 @@ class _ConversationScreenState extends State<ConversationScreen>
   Future<void> _speak() async {
     final t = _ctrl.text.trim();
     if (t.isEmpty || _speaking) return;
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.linux) {
+      await const SeraAppApi().conversationMessages(
+        text: t,
+        language: _lang.code,
+        spoken: true,
+      );
+      setState(() {
+        _msgs.add(_Msg(t, true));
+        _typing = false;
+      });
+      _ctrl.clear();
+      return;
+    }
     final resume = _listening;
     _speaking = true; // évite que le micro transcrive la voix de synthèse
     try {
@@ -312,7 +342,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     _restart?.cancel();
     _session++;
     _stt.cancel();
-    _tts.stop();
+    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
+      _tts.stop();
+    }
     _anim.dispose();
     _level.dispose();
     _ctrl.dispose();

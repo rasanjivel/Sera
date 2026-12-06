@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../services/sera_app_api.dart';
 
 const _ink = Color(0xFF1F1F1F);
 const _muted = Color(0xFF6F6F73);
@@ -204,6 +207,12 @@ class _AlertScreenState extends State<AlertScreen> {
     try {
       if (_number == null && !await _editNumber()) return;
       HapticFeedback.heavyImpact();
+      await const SeraAppApi().alerts(
+        kind: alert.texts[_lang]!.title,
+        language: _lang.name,
+        phone: _number,
+        message: alert.texts[_lang]!.message,
+      );
       final body = Uri.encodeComponent(alert.texts[_lang]!.message);
       final opened = await launchUrl(Uri.parse('sms:${_number!}?body=$body'));
       _snack(opened ? t.smsReady : t.smsError);
@@ -560,6 +569,10 @@ class _AlertDisplayState extends State<_AlertDisplay> {
   }
 
   Future<void> _speak() async {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.linux) {
+      if (mounted) setState(() => _noVoice = true);
+      return;
+    }
     final tag = _ui[widget.lang]!.tag;
     try {
       await _tts.stop();
@@ -581,7 +594,9 @@ class _AlertDisplayState extends State<_AlertDisplay> {
 
   @override
   void dispose() {
-    _tts.stop();
+    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
+      _tts.stop();
+    }
     super.dispose();
   }
 

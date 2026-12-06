@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import '../services/sera_app_api.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -199,6 +201,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(seconds: 12),
     )..repeat();
+    _loadFavorites();
   }
 
   @override
@@ -255,11 +258,27 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     Navigator.of(context).push(_route(_features[i].page));
   }
 
-  void _toggleFav(int i) {
+  Future<void> _loadFavorites() async {
+    try {
+      final data = await const SeraAppApi().favorites();
+      final favorites = data['favorites'];
+      if (!mounted || favorites is! List) return;
+      setState(() {
+        _fav
+          ..clear()
+          ..addAll(favorites.whereType<int>());
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFav(int i) async {
     HapticFeedback.lightImpact();
     setState(() {
       if (!_fav.remove(i)) _fav.add(i);
     });
+    try {
+      await const SeraAppApi().favorites(featureId: i);
+    } catch (_) {}
   }
 
   void _setFilter(String f) {
@@ -325,8 +344,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       _reveal(
                         _topIn,
                         _TopBar(
-                          onNotifications: () =>
-                              _snack('Aucune nouvelle alerte'),
+                          onNotifications: () async {
+                            try {
+                              final data = await const SeraAppApi()
+                                  .notifications(markRead: true);
+                              final notifications = data['notifications'];
+                              _snack(notifications is List &&
+                                      notifications.isNotEmpty
+                                  ? '${notifications.length} notification(s)'
+                                  : 'Aucune nouvelle alerte');
+                            } catch (_) {
+                              _snack('Notifications indisponibles');
+                            }
+                          },
                           onSettings: () => Navigator.of(context)
                               .push(_route(const ParametreScreen())),
                         ),

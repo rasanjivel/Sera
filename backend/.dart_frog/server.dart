@@ -7,13 +7,23 @@ import 'package:dart_frog/dart_frog.dart';
 
 
 import '../routes/index.dart' as index;
+import '../routes/api/visual.dart' as api_visual;
+import '../routes/api/subtitles.dart' as api_subtitles;
+import '../routes/api/signs_interaction.dart' as api_signs_interaction;
+import '../routes/api/signs.dart' as api_signs;
+import '../routes/api/settings.dart' as api_settings;
+import '../routes/api/notifications.dart' as api_notifications;
 import '../routes/api/health.dart' as api_health;
+import '../routes/api/favorites.dart' as api_favorites;
+import '../routes/api/conversations.dart' as api_conversations;
+import '../routes/api/contacts.dart' as api_contacts;
+import '../routes/api/alerts.dart' as api_alerts;
 import '../routes/api/auth/register.dart' as api_auth_register;
 import '../routes/api/auth/login.dart' as api_auth_login;
 
 
 void main() async {
-  final address = InternetAddress.tryParse('') ?? InternetAddress.anyIPv6;
+  final address = InternetAddress.tryParse('0.0.0.0') ?? InternetAddress.anyIPv6;
   final port = int.tryParse(Platform.environment['PORT'] ?? '8080') ?? 8080;
   hotReload(() => createServer(address, port));
 }
@@ -42,7 +52,7 @@ Handler buildApiAuthHandler() {
 Handler buildApiHandler() {
   final pipeline = const Pipeline();
   final router = Router()
-    ..all('/health', (context) => api_health.onRequest(context,));
+    ..all('/alerts', (context) => api_alerts.onRequest(context,))..all('/contacts', (context) => api_contacts.onRequest(context,))..all('/conversations', (context) => api_conversations.onRequest(context,))..all('/favorites', (context) => api_favorites.onRequest(context,))..all('/health', (context) => api_health.onRequest(context,))..all('/notifications', (context) => api_notifications.onRequest(context,))..all('/settings', (context) => api_settings.onRequest(context,))..all('/signs', (context) => api_signs.onRequest(context,))..all('/signs_interaction', (context) => api_signs_interaction.onRequest(context,))..all('/subtitles', (context) => api_subtitles.onRequest(context,))..all('/visual', (context) => api_visual.onRequest(context,));
   return pipeline.addHandler(router);
 }
 

@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../services/sera_app_api.dart';
+
 /// Sous-titres en direct pour suivre un cours : écoute en continu,
 /// texte agrandi, copie des notes.
 class SubtitlesScreen extends StatefulWidget {
@@ -68,6 +70,10 @@ class _SubtitlesScreenState extends State<SubtitlesScreen> {
           _partial = r.recognizedWords;
           if (r.finalResult && _partial.isNotEmpty) {
             _final += '${_final.isEmpty ? '' : ' '}$_partial';
+            const SeraAppApi().subtitleSegments(
+              text: _partial,
+              locale: _locale,
+            );
             _partial = '';
           }
         });

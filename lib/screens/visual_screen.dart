@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+
+import '../services/sera_app_api.dart';
 
 // ───────────────────────── Données ─────────────────────────
 
@@ -179,10 +182,12 @@ class _VisualScreenState extends State<VisualScreen> {
   @override
   void initState() {
     super.initState();
-    _tts.setSpeechRate(0.45);
-    _tts.setCompletionHandler(_endSpeak);
-    _tts.setCancelHandler(_endSpeak);
-    _tts.setErrorHandler((_) => _endSpeak());
+    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
+      _tts.setSpeechRate(0.45);
+      _tts.setCompletionHandler(_endSpeak);
+      _tts.setCancelHandler(_endSpeak);
+      _tts.setErrorHandler((_) => _endSpeak());
+    }
   }
 
   void _endSpeak() {
@@ -201,6 +206,10 @@ class _VisualScreenState extends State<VisualScreen> {
   }
 
   Future<void> _speak(String text, String lang) async {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.linux) {
+      await const SeraAppApi().visualSpeech(text, lang);
+      return;
+    }
     String code = 'fr-FR';
     if (lang == 'mg') {
       code = await _resolveMg();
@@ -216,6 +225,7 @@ class _VisualScreenState extends State<VisualScreen> {
     await _tts.setLanguage(code);
     if (mounted) setState(() => _speaking = text);
     await _tts.speak(text);
+    await const SeraAppApi().visualSpeech(text, lang);
   }
 
   void _say(_P p, [String? lang]) {
@@ -258,7 +268,9 @@ class _VisualScreenState extends State<VisualScreen> {
 
   @override
   void dispose() {
-    _tts.stop();
+    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
+      _tts.stop();
+    }
     _searchCtrl.dispose();
     super.dispose();
   }
