@@ -1,4 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
+
+import '../services/sera_app_api.dart';
 
 // Palette volontairement sobre : noir, gris, blanc + un seul accent.
 const _ink = Color(0xFF111111);
@@ -35,6 +38,7 @@ const _cats = <_Cat>[
 ];
 
 class _Video {
+  final String id;
   final String title;
   final String cat;
   final String duration;
@@ -43,40 +47,41 @@ class _Video {
   final IconData icon;
   final List<Color> colors;
   final bool featured;
-  final String? imageUrl; // TODO : miniature réseau (sinon dégradé neutre)
-  const _Video(this.title, this.cat, this.duration, this.minutesAgo, this.views,
-      this.icon, this.colors,
-      {this.featured = false, this.imageUrl});
+  final String? imageUrl;
+  final String? videoUrl;
+  const _Video(this.id, this.title, this.cat, this.duration, this.minutesAgo,
+      this.views, this.icon, this.colors,
+      {this.featured = false, this.imageUrl, this.videoUrl});
 }
 
 const _videos = <_Video>[
-  _Video('Journal en langue des signes : l\'essentiel de la semaine',
+  _Video('seed-1', "Journal en langue des signes : l'essentiel de la semaine",
       'Actualité', '4:12', 35, 12400, Icons.newspaper, _charcoal,
       featured: true),
-  _Video('Nouveau service d\'urgence par SMS pour les sourds', 'Société',
-      '2:50', 120, 9800, Icons.sms_outlined, _stone,
+  _Video('seed-2', 'Nouveau service d\'urgence par SMS pour les sourds',
+      'Société', '2:50', 120, 9800, Icons.sms_outlined, _stone,
       featured: true),
-  _Video('Campagne de vaccination : lieux et horaires', 'Santé', '3:20', 300,
-      15200, Icons.vaccines_outlined, _slate,
+  _Video('seed-3', 'Campagne de vaccination : lieux et horaires', 'Santé',
+      '3:20', 300, 15200, Icons.vaccines_outlined, _slate,
       featured: true),
-  _Video('Météo de la semaine : pluies et vents forts', 'Météo', '1:45', 60,
-      7300, Icons.thunderstorm_outlined, _slate),
-  _Video('Rentrée scolaire : les droits des élèves sourds', 'Éducation', '5:30',
-      1500, 6100, Icons.school_outlined, _sand),
-  _Video('Football : le résumé du dernier match', 'Sport', '3:05', 220, 21800,
-      Icons.sports_soccer, _charcoal),
-  _Video('Festival de théâtre en langue des signes', 'Culture', '4:48', 2900,
-      5400, Icons.theater_comedy, _stone),
-  _Video('Élections locales : ce qu\'il faut savoir', 'Actualité', '6:40', 4300,
-      11700, Icons.how_to_vote_outlined, _slate),
-  _Video('Apprendre l\'alphabet signé en 5 minutes', 'Éducation', '5:00', 7200,
-      33500, Icons.sign_language, _sand),
-  _Video('Mal de dos : 5 exercices simples', 'Santé', '2:35', 8600, 14100,
-      Icons.self_improvement, _stone),
-  _Video('Accessibilité : sous-titres dans les mairies', 'Société', '3:55',
-      10000, 4200, Icons.account_balance_outlined, _charcoal),
-  _Video('Cyclone : consignes de sécurité à suivre', 'Météo', '2:10', 12000,
-      28900, Icons.warning_amber_rounded, _slate),
+  _Video('seed-4', 'Météo de la semaine : pluies et vents forts', 'Météo',
+      '1:45', 60, 7300, Icons.thunderstorm_outlined, _slate),
+  _Video('seed-5', 'Rentrée scolaire : les droits des élèves sourds',
+      'Éducation', '5:30', 1500, 6100, Icons.school_outlined, _sand),
+  _Video('seed-6', 'Football : le résumé du dernier match', 'Sport', '3:05',
+      220, 21800, Icons.sports_soccer, _charcoal),
+  _Video('seed-7', 'Festival de théâtre en langue des signes', 'Culture',
+      '4:48', 2900, 5400, Icons.theater_comedy, _stone),
+  _Video('seed-8', 'Élections locales : ce qu\'il faut savoir', 'Actualité',
+      '6:40', 4300, 11700, Icons.how_to_vote_outlined, _slate),
+  _Video('seed-9', 'Apprendre l\'alphabet signé en 5 minutes', 'Éducation',
+      '5:00', 7200, 33500, Icons.sign_language, _sand),
+  _Video('seed-10', 'Mal de dos : 5 exercices simples', 'Santé', '2:35', 8600,
+      14100, Icons.self_improvement, _stone),
+  _Video('seed-11', 'Accessibilité : sous-titres dans les mairies', 'Société',
+      '3:55', 10000, 4200, Icons.account_balance_outlined, _charcoal),
+  _Video('seed-12', 'Cyclone : consignes de sécurité à suivre', 'Météo', '2:10',
+      12000, 28900, Icons.warning_amber_rounded, _slate),
 ];
 
 String _ago(int m) {
@@ -112,6 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _focus = FocusNode();
   final _page = PageController(viewportFraction: .92);
   final Set<String> _saved = {};
+  List<_Video> _apiVideos = [];
 
   String _cat = 'Récentes';
   String _query = '';
@@ -123,31 +129,81 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _focus.addListener(() => setState(() {}));
+    _loadVideos();
+  }
+
+  Future<void> _loadVideos() async {
+    try {
+      final data = await const SeraAppApi().subtitleVideos(
+        cat: _cat,
+        query: _query,
+      );
+      final videos = data['videos'];
+      if (!mounted || videos is! List) return;
+      setState(() {
+        _apiVideos = videos.whereType<Map>().map((video) {
+          final colors = [
+            video['colors'] is List
+                ? Color((video['colors'] as List).first as int)
+                : _charcoal.first,
+            video['colors'] is List && (video['colors'] as List).length > 1
+                ? Color((video['colors'] as List)[1] as int)
+                : _charcoal.last,
+          ];
+          return _Video(
+            video['id']?.toString() ?? 'video',
+            video['title']?.toString() ?? '',
+            video['cat']?.toString() ?? 'Actualité',
+            video['duration']?.toString() ?? '0:00',
+            (video['minutesAgo'] as num?)?.toInt() ?? 0,
+            (video['views'] as num?)?.toInt() ?? 0,
+            Icons.subtitles_rounded,
+            colors,
+            featured: video['featured'] == true,
+            imageUrl: (video['thumbnailUrl'] ?? video['imageUrl'])?.toString(),
+            videoUrl: video['videoUrl']?.toString(),
+          );
+        }).toList();
+        _saved
+          ..clear()
+          ..addAll((data['savedIds'] as List? ?? const []).whereType<String>());
+      });
+    } catch (_) {}
   }
 
   List<_Video> get _list {
     final q = _norm(_query.trim());
+    var l = _apiVideos.isNotEmpty
+        ? List<_Video>.from(_apiVideos)
+        : List<_Video>.from(_videos);
     if (q.isNotEmpty) {
-      return _videos.where((v) => _norm(v.title).contains(q)).toList();
+      return l.where((v) => _norm(v.title).contains(q)).toList();
     }
-    var l = List<_Video>.from(_videos);
     if (_cat == 'Récentes') {
       l.sort((a, b) => a.minutesAgo.compareTo(b.minutesAgo));
     } else if (_cat == 'Populaires') {
       l.sort((a, b) => b.views.compareTo(a.views));
     } else if (_cat == 'Enregistrées') {
-      l = l.where((v) => _saved.contains(v.title)).toList();
+      l = l.where((v) => _saved.contains(v.id)).toList();
     } else {
       l = l.where((v) => v.cat == _cat).toList();
     }
     return l;
   }
 
-  void _toggleSave(_Video v) => setState(() {
-        if (!_saved.remove(v.title)) _saved.add(v.title);
-      });
+  void _reloadApi() {
+    _loadVideos();
+  }
+
+  void _toggleSave(_Video v) {
+    setState(() {
+      if (!_saved.remove(v.id)) _saved.add(v.id);
+    });
+    const SeraAppApi().subtitleSaved(id: v.id);
+  }
 
   void _open(_Video v) {
+    const SeraAppApi().subtitleVideoView(v.id);
     Navigator.push(
       context,
       PageRouteBuilder(
@@ -177,7 +233,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final list = _list;
-    final featured = _videos.where((v) => v.featured).toList();
+    final featured = (_apiVideos.isNotEmpty ? _apiVideos : _videos)
+        .where((v) => v.featured)
+        .toList();
     final sectionTitle = _searching
         ? '${list.length} résultat${list.length > 1 ? 's' : ''}'
         : (_cat == 'Récentes' || _cat == 'Populaires'
@@ -307,7 +365,10 @@ class _HomeScreenState extends State<HomeScreen> {
               controller: _searchCtrl,
               focusNode: _focus,
               textInputAction: TextInputAction.search,
-              onChanged: (v) => setState(() => _query = v),
+              onChanged: (v) {
+                setState(() => _query = v);
+                _reloadApi();
+              },
               style: const TextStyle(fontSize: 15),
               decoration: const InputDecoration(
                 hintText: 'Rechercher une vidéo, un sujet…',
@@ -414,7 +475,10 @@ class _HomeScreenState extends State<HomeScreen> {
           final c = _cats[i];
           final sel = _cat == c.label;
           return _Pressable(
-            onTap: () => setState(() => _cat = c.label),
+            onTap: () {
+              setState(() => _cat = c.label);
+              _reloadApi();
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutCubic,
@@ -426,7 +490,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Border.all(color: sel ? _ink : _line, width: sel ? 1.6 : 1),
                 boxShadow: [
                   BoxShadow(
-                      color: Colors.black.withOpacity(sel ? .10 : .04),
+                      color: Colors.black.withValues(alpha: sel ? .10 : .04),
                       blurRadius: 12,
                       offset: const Offset(0, 4)),
                 ],
@@ -475,7 +539,7 @@ class _FeaturedCard extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(26),
-              color: video.colors.first.withOpacity(op),
+              color: video.colors.first.withValues(alpha: op),
             ),
           ),
         );
@@ -591,7 +655,7 @@ class _VideoCard extends StatelessWidget {
                         width: 30,
                         height: 30,
                         decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(.92),
+                            color: Colors.white.withValues(alpha: .92),
                             shape: BoxShape.circle),
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 200),
@@ -611,7 +675,7 @@ class _VideoCard extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(.9),
+                          color: Colors.white.withValues(alpha: .9),
                           shape: BoxShape.circle),
                       child: const Icon(Icons.play_arrow_rounded,
                           color: _ink, size: 28),
@@ -686,7 +750,7 @@ class _CcBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-          color: Colors.white.withOpacity(.92),
+          color: Colors.white.withValues(alpha: .92),
           borderRadius: BorderRadius.circular(7)),
       child: const Text('CC',
           style: TextStyle(
@@ -723,9 +787,46 @@ class _VideoPage extends StatefulWidget {
 }
 
 class _VideoPageState extends State<_VideoPage> {
+  VideoPlayerController? _controller;
   bool _playing = false;
   bool _captions = true;
   double _capSize = 18;
+
+  @override
+  void initState() {
+    super.initState();
+    final videoUrl = widget.video.videoUrl;
+    if (videoUrl != null && videoUrl.isNotEmpty) {
+      _controller = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
+      _controller!.initialize().then((_) {
+        if (mounted) setState(() {});
+      }).catchError((_) {});
+      _controller!.addListener(_handleVideo);
+    }
+  }
+
+  void _handleVideo() {
+    if (!mounted) return;
+    final isPlaying = _controller?.value.isPlaying ?? false;
+    if (isPlaying != _playing) setState(() => _playing = isPlaying);
+  }
+
+  Future<void> _togglePlaying() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (controller.value.isPlaying) {
+      await controller.pause();
+    } else {
+      await controller.play();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.removeListener(_handleVideo);
+    _controller?.dispose();
+    super.dispose();
+  }
 
   static const _transcript = [
     'Bonjour et bienvenue dans ce journal en langue des signes.',
@@ -759,7 +860,6 @@ class _VideoPageState extends State<_VideoPage> {
               ),
             ),
             const SizedBox(height: 14),
-            // TODO : remplacer par VideoPlayer(controller) (package video_player)
             ClipRRect(
               borderRadius: BorderRadius.circular(24),
               child: AspectRatio(
@@ -767,10 +867,16 @@ class _VideoPageState extends State<_VideoPage> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    _Thumb(video: v, iconSize: 110),
+                    if (_controller?.value.isInitialized ?? false)
+                      AspectRatio(
+                        aspectRatio: _controller!.value.aspectRatio,
+                        child: VideoPlayer(_controller!),
+                      )
+                    else
+                      _Thumb(video: v, iconSize: 110),
                     Center(
                       child: GestureDetector(
-                        onTap: () => setState(() => _playing = !_playing),
+                        onTap: _togglePlaying,
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 220),
                           transitionBuilder: (c, a) =>
@@ -780,7 +886,7 @@ class _VideoPageState extends State<_VideoPage> {
                             width: 64,
                             height: 64,
                             decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(.92),
+                                color: Colors.white.withValues(alpha: .92),
                                 shape: BoxShape.circle),
                             child: Icon(
                                 _playing
@@ -803,7 +909,7 @@ class _VideoPageState extends State<_VideoPage> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(.72),
+                              color: Colors.black.withValues(alpha: .72),
                               borderRadius: BorderRadius.circular(12)),
                           child: Text(_transcript[0],
                               textAlign: TextAlign.center,
@@ -844,7 +950,7 @@ class _VideoPageState extends State<_VideoPage> {
                       ),
                       Switch(
                         value: _captions,
-                        activeColor: Colors.white,
+                        activeThumbColor: Colors.white,
                         activeTrackColor: _ink,
                         onChanged: (x) => setState(() => _captions = x),
                       ),

@@ -1,7 +1,14 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
+
+import '../services/sera_app_api.dart';
 
 /// Modèle d'une publication vidéo en langue des signes.
 class SignPost {
+  final String id;
   final String author;
   final String title;
   final String language; // LSF, ASL, LSM...
@@ -12,8 +19,11 @@ class SignPost {
   bool liked;
   final List<Color> colors;
   final bool aiGenerated;
+  final String? videoUrl;
+  final String? thumbnailUrl;
 
   SignPost({
+    required this.id,
     required this.author,
     required this.title,
     required this.language,
@@ -24,6 +34,8 @@ class SignPost {
     required this.colors,
     this.liked = false,
     this.aiGenerated = false,
+    this.videoUrl,
+    this.thumbnailUrl,
   });
 }
 
@@ -40,6 +52,7 @@ class _SignScreenState extends State<SignScreen> {
 
   final List<SignPost> _posts = [
     SignPost(
+      id: 'sign-1',
       author: 'Léa Martin',
       title: 'Bonjour, je m\'appelle Léa : apprendre à se présenter',
       language: 'LSF',
@@ -47,9 +60,10 @@ class _SignScreenState extends State<SignScreen> {
       likes: 1600,
       comments: 143,
       shares: 81,
-      colors: [Color(0xFFE8A9CF), Color(0xFF8E9BD6)],
+      colors: [const Color(0xFFE8A9CF), const Color(0xFF8E9BD6)],
     ),
     SignPost(
+      id: 'sign-2',
       author: 'Sam Rivers',
       title: 'Les 10 signes essentiels au restaurant',
       language: 'ASL',
@@ -57,9 +71,10 @@ class _SignScreenState extends State<SignScreen> {
       likes: 940,
       comments: 67,
       shares: 40,
-      colors: [Color(0xFF9CC9E8), Color(0xFF6C8EDB)],
+      colors: [const Color(0xFF9CC9E8), const Color(0xFF6C8EDB)],
     ),
     SignPost(
+      id: 'sign-3',
       author: 'Aina Rakoto',
       title: 'Chanson signée : petits moments, grandes émotions',
       language: 'LSM',
@@ -67,10 +82,11 @@ class _SignScreenState extends State<SignScreen> {
       likes: 3100,
       comments: 320,
       shares: 210,
-      colors: [Color(0xFFF2B8A2), Color(0xFFD97BA6)],
+      colors: [const Color(0xFFF2B8A2), const Color(0xFFD97BA6)],
       aiGenerated: true,
     ),
     SignPost(
+      id: 'sign-4',
       author: 'Julien Dupont',
       title: 'L\'alphabet dactylologique en 30 secondes',
       language: 'LSF',
@@ -78,9 +94,42 @@ class _SignScreenState extends State<SignScreen> {
       likes: 5200,
       comments: 410,
       shares: 530,
-      colors: [Color(0xFFB7E0C2), Color(0xFF5FA8A0)],
+      colors: [const Color(0xFFB7E0C2), const Color(0xFF5FA8A0)],
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPosts();
+  }
+
+  Future<void> _loadPosts() async {
+    try {
+      final data = await const SeraAppApi().signs(refresh: true);
+      final posts = data['posts'];
+      if (!mounted || posts is! List) return;
+      setState(() {
+        _posts
+          ..clear()
+          ..addAll(posts.whereType<Map>().map((post) => SignPost(
+                id: post['id']?.toString() ?? 'sign',
+                author: post['author']?.toString() ?? 'Moi',
+                title: post['title']?.toString() ?? '',
+                language: post['language']?.toString() ?? 'LSF',
+                views: (post['views'] as num?)?.toInt() ?? 0,
+                likes: (post['likes'] as num?)?.toInt() ?? 0,
+                comments: (post['comments'] as num?)?.toInt() ?? 0,
+                shares: (post['shares'] as num?)?.toInt() ?? 0,
+                liked: post['liked'] == true,
+                aiGenerated: post['aiGenerated'] == true,
+                videoUrl: post['videoUrl']?.toString(),
+                thumbnailUrl: post['thumbnailUrl']?.toString(),
+                colors: const [Color(0xFFD6B3F0), Color(0xFF8FA8E8)],
+              )));
+      });
+    } catch (_) {}
+  }
 
   List<SignPost> get _filtered {
     final q = _query.trim().toLowerCase();
@@ -102,6 +151,8 @@ class _SignScreenState extends State<SignScreen> {
   void _openPublishSheet() {
     final titleCtrl = TextEditingController();
     String lang = 'LSF';
+    XFile? selectedVideo;
+    XFile? selectedThumbnail;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -119,10 +170,20 @@ class _SignScreenState extends State<SignScreen> {
               const Text('Publier une vidéo',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 16),
-              // TODO : brancher image_picker pour choisir une vraie vidéo.
               InkWell(
                 borderRadius: BorderRadius.circular(16),
-                onTap: () {},
+                onTap: () async {
+                  const group = XTypeGroup(
+                    label: 'Vidéos',
+                    extensions: ['mp4', 'webm', 'mov', 'm4v', 'ogg', 'ogv'],
+                  );
+                  final file = await openFile(
+                    acceptedTypeGroups: const [group],
+                  );
+                  if (file != null) {
+                    setSheet(() => selectedVideo = file);
+                  }
+                },
                 child: Container(
                   height: 120,
                   width: double.infinity,
@@ -131,12 +192,51 @@ class _SignScreenState extends State<SignScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0xFFE2E2E8)),
                   ),
-                  child: const Column(
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.video_call_rounded, size: 40),
-                      SizedBox(height: 6),
-                      Text('Choisir une vidéo'),
+                      const Icon(Icons.video_call_rounded, size: 40),
+                      const SizedBox(height: 6),
+                      Text(selectedVideo == null
+                          ? 'Choisir une vidéo'
+                          : selectedVideo!.name),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () async {
+                  const group = XTypeGroup(
+                    label: 'Miniatures',
+                    extensions: ['jpg', 'jpeg', 'png', 'webp'],
+                  );
+                  final file = await openFile(
+                    acceptedTypeGroups: const [group],
+                  );
+                  if (file != null) {
+                    setSheet(() => selectedThumbnail = file);
+                  }
+                },
+                child: Container(
+                  height: 58,
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4F4F6),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE2E2E8)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.image_rounded),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(selectedThumbnail == null
+                            ? 'Choisir une miniature'
+                            : selectedThumbnail!.name),
+                      ),
                     ],
                   ),
                 ),
@@ -146,8 +246,8 @@ class _SignScreenState extends State<SignScreen> {
                 controller: titleCtrl,
                 decoration: InputDecoration(
                   labelText: 'Titre',
-                  border:
-                      OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14)),
                 ),
               ),
               const SizedBox(height: 12),
@@ -172,30 +272,141 @@ class _SignScreenState extends State<SignScreen> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(30)),
                   ),
-                  onPressed: () {
-                    if (titleCtrl.text.trim().isEmpty) return;
-                    setState(() {
-                      _posts.insert(
-                        0,
-                        SignPost(
-                          author: 'Moi',
-                          title: titleCtrl.text.trim(),
-                          language: lang,
-                          views: 0,
-                          likes: 0,
-                          comments: 0,
-                          shares: 0,
-                          colors: const [Color(0xFFD6B3F0), Color(0xFF8FA8E8)],
-                        ),
+                  onPressed: () async {
+                    final title = titleCtrl.text.trim();
+                    if (title.isEmpty) return;
+                    if (selectedVideo == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('Choisissez une vidéo à publier.')),
                       );
-                    });
-                    Navigator.pop(ctx);
+                      return;
+                    }
+
+                    try {
+                      final bytes = await selectedVideo!.readAsBytes();
+                      String? thumbnailFilename;
+                      String? thumbnailBase64;
+                      if (selectedThumbnail != null) {
+                        thumbnailFilename = selectedThumbnail!.name;
+                        thumbnailBase64 = base64Encode(
+                          await selectedThumbnail!.readAsBytes(),
+                        );
+                      }
+                      final upload = await const SeraAppApi().signUpload(
+                        filename: selectedVideo!.name,
+                        base64: base64Encode(bytes),
+                        thumbnailFilename: thumbnailFilename,
+                        thumbnailBase64: thumbnailBase64,
+                      );
+                      await const SeraAppApi().signs(
+                        title: title,
+                        language: lang,
+                        videoUrl: upload['videoUrl']?.toString(),
+                        thumbnailUrl: upload['thumbnailUrl']?.toString(),
+                      );
+                      await _loadPosts();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    } catch (_) {
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                              content: Text('Impossible de publier la vidéo.')),
+                        );
+                      }
+                    }
                   },
                   child: const Text('Publier'),
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  void _openComments(SignPost post) {
+    final controller = TextEditingController();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+        ),
+        child: StatefulBuilder(
+          builder: (sheetContext, setSheet) {
+            List<Map<dynamic, dynamic>> comments = const [];
+            return SizedBox(
+              height: 420,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Commentaires',
+                      style:
+                          TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: FutureBuilder<Map<String, dynamic>>(
+                      future: const SeraAppApi().signComments(postId: post.id),
+                      builder: (context, snapshot) {
+                        final data = snapshot.data?['comments'];
+                        if (data is List) {
+                          comments = data.whereType<Map>().toList();
+                        }
+                        if (comments.isEmpty) {
+                          return const Center(child: Text('Aucun commentaire'));
+                        }
+                        return ListView.builder(
+                          itemCount: comments.length,
+                          itemBuilder: (_, index) {
+                            final comment = comments[index];
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title:
+                                  Text(comment['author']?.toString() ?? 'Moi'),
+                              subtitle: Text(comment['text']?.toString() ?? ''),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  TextField(
+                    controller: controller,
+                    decoration: InputDecoration(
+                      hintText: 'Ajouter un commentaire',
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.send_rounded),
+                        onPressed: () async {
+                          final text = controller.text.trim();
+                          if (text.isEmpty) return;
+                          final result = await const SeraAppApi().signComments(
+                            postId: post.id,
+                            text: text,
+                            author: 'Moi',
+                          );
+                          controller.clear();
+                          final updated = result['post'];
+                          if (updated is Map) {
+                            post.comments =
+                                (updated['comments'] as num?)?.toInt() ??
+                                    post.comments + 1;
+                          }
+                          setSheet(() {});
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -259,26 +470,126 @@ class _SignScreenState extends State<SignScreen> {
               itemBuilder: (_, i) => _PostCard(
                 post: posts[i],
                 fmt: _fmt,
-                onLike: () => setState(() {
+                onLike: () async {
                   final p = posts[i];
-                  p.liked = !p.liked;
-                  p.likes += p.liked ? 1 : -1;
-                }),
+                  setState(() {
+                    p.liked = !p.liked;
+                    p.likes += p.liked ? 1 : -1;
+                  });
+                  await const SeraAppApi().signInteraction(
+                    posts[i].id,
+                    'like',
+                  );
+                },
+                onComments: () => _openComments(posts[i]),
+                onShare: () async {
+                  setState(() => posts[i].shares++);
+                  await const SeraAppApi().signInteraction(
+                    posts[i].id,
+                    'share',
+                  );
+                },
               ),
             ),
     );
   }
 }
 
-class _PostCard extends StatelessWidget {
+class _PostCard extends StatefulWidget {
   final SignPost post;
   final String Function(int) fmt;
   final VoidCallback onLike;
+  final VoidCallback onComments;
+  final VoidCallback onShare;
   const _PostCard(
-      {required this.post, required this.fmt, required this.onLike});
+      {required this.post,
+      required this.fmt,
+      required this.onLike,
+      required this.onComments,
+      required this.onShare});
+
+  @override
+  State<_PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<_PostCard> {
+  VideoPlayerController? _controller;
+  bool _videoLoading = false;
+  bool _videoError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeVideo();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PostCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.post.videoUrl != widget.post.videoUrl) {
+      _initializeVideo();
+    }
+  }
+
+  void _handleVideoUpdate() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _initializeVideo() async {
+    final videoUrl = widget.post.videoUrl;
+    if (videoUrl == null || videoUrl.isEmpty) return;
+
+    if (mounted) {
+      setState(() {
+        _videoLoading = true;
+        _videoError = false;
+      });
+    }
+    _controller?.removeListener(_handleVideoUpdate);
+    await _controller?.dispose();
+    final controller = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
+    controller.addListener(_handleVideoUpdate);
+    _controller = controller;
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      if (mounted) setState(() => _videoLoading = false);
+    } catch (_) {
+      controller.removeListener(_handleVideoUpdate);
+      await controller.dispose();
+      if (identical(_controller, controller)) _controller = null;
+      if (mounted) {
+        setState(() {
+          _videoLoading = false;
+          _videoError = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _togglePlayback() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (controller.value.isPlaying) {
+      await controller.pause();
+    } else {
+      await controller.play();
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller?.removeListener(_handleVideoUpdate);
+    _controller?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final post = widget.post;
+    final fmt = widget.fmt;
+    final onLike = widget.onLike;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 88),
       child: ClipRRect(
@@ -286,20 +597,84 @@ class _PostCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Zone vidéo (remplacer par VideoPlayer(controller) si besoin)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: post.colors,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+            if (_controller?.value.isInitialized ?? false)
+              GestureDetector(
+                onTap: _togglePlayback,
+                child: AspectRatio(
+                  aspectRatio: _controller!.value.aspectRatio,
+                  child: VideoPlayer(_controller!),
+                ),
+              )
+            else if (post.thumbnailUrl != null && post.thumbnailUrl!.isNotEmpty)
+              Image.network(
+                post.thumbnailUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: post.colors,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: const Center(
+                    child: Icon(Icons.sign_language_rounded,
+                        size: 120, color: Colors.white70),
+                  ),
+                ),
+              )
+            else
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: post.colors,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: const Center(
+                  child: Icon(Icons.sign_language_rounded,
+                      size: 120, color: Colors.white70),
                 ),
               ),
-              child: const Center(
-                child: Icon(Icons.sign_language_rounded,
-                    size: 120, color: Colors.white70),
+            if (_videoLoading)
+              const Center(
+                child: CircularProgressIndicator(color: Colors.white),
               ),
-            ),
+            if (_videoError)
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Vidéo indisponible',
+                        style: TextStyle(color: Colors.white)),
+                    IconButton(
+                      onPressed: _initializeVideo,
+                      icon: const Icon(Icons.refresh_rounded,
+                          color: Colors.white, size: 32),
+                      tooltip: 'Réessayer',
+                    ),
+                  ],
+                ),
+              ),
+            if (_controller?.value.isInitialized ?? false)
+              Center(
+                child: IconButton.filled(
+                  onPressed: _togglePlayback,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black54,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(64, 64),
+                  ),
+                  icon: Icon(
+                    _controller!.value.isPlaying
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    size: 36,
+                  ),
+                  tooltip: _controller!.value.isPlaying ? 'Pause' : 'Lire',
+                ),
+              ),
             // Dégradé sombre en bas pour la lisibilité
             const DecoratedBox(
               decoration: BoxDecoration(
@@ -327,7 +702,8 @@ class _PostCard extends StatelessWidget {
                       backgroundColor: Colors.white,
                       child: Text(post.author[0],
                           style: const TextStyle(
-                              color: Colors.black, fontWeight: FontWeight.w800)),
+                              color: Colors.black,
+                              fontWeight: FontWeight.w800)),
                     ),
                     const SizedBox(width: 8),
                     Text(post.author,
@@ -404,12 +780,14 @@ class _PostCard extends StatelessWidget {
                       Expanded(
                           flex: 2,
                           child: _CountBtn(
-                              Icons.chat_bubble_outline, fmt(post.comments))),
+                              Icons.chat_bubble_outline, fmt(post.comments),
+                              onTap: widget.onComments)),
                       const SizedBox(width: 8),
                       Expanded(
                           flex: 2,
-                          child: _CountBtn(Icons.share_outlined,
-                              fmt(post.shares))),
+                          child: _CountBtn(
+                              Icons.share_outlined, fmt(post.shares),
+                              onTap: widget.onShare)),
                     ],
                   ),
                 ],
@@ -440,8 +818,7 @@ class _Pill extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: Colors.white),
           const SizedBox(width: 4),
-          Text(text,
-              style: const TextStyle(color: Colors.white, fontSize: 12)),
+          Text(text, style: const TextStyle(color: Colors.white, fontSize: 12)),
         ],
       ),
     );
@@ -451,26 +828,30 @@ class _Pill extends StatelessWidget {
 class _CountBtn extends StatelessWidget {
   final IconData icon;
   final String text;
-  const _CountBtn(this.icon, this.text);
+  final VoidCallback onTap;
+  const _CountBtn(this.icon, this.text, {required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 46,
-      decoration: BoxDecoration(
-        color: Colors.black38,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.white54),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 18, color: Colors.white),
-          const SizedBox(width: 6),
-          Text(text,
-              style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w600)),
-        ],
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 46,
+        decoration: BoxDecoration(
+          color: Colors.black38,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: Colors.white54),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 18, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(text,
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w600)),
+          ],
+        ),
       ),
     );
   }

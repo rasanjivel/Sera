@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../services/sera_app_api.dart';
 
 const _ink = Color(0xFF1F2033);
 const _grey = Color(0xFF8E8E99);
@@ -22,25 +24,90 @@ class NotificationScreen extends StatefulWidget {
 }
 
 class _NotificationScreenState extends State<NotificationScreen> {
-  // TODO : remplacer par vos vraies notifications (API / base locale).
   final List<_Notif> _items = [
-    _Notif('1', Icons.system_update_alt_rounded, const Color(0xFF22C58B),
-        'Mise à jour', 'Une nouvelle version est disponible : nouveaux messages visuels et traduction en malagasy.',
+    _Notif(
+        '1',
+        Icons.system_update_alt_rounded,
+        const Color(0xFF22C58B),
+        'Mise à jour',
+        'Une nouvelle version est disponible : nouveaux messages visuels et traduction en malagasy.',
         'Il y a 2 jours'),
-    _Notif('2', Icons.vibration, const Color(0xFF6C5CE7), 'Alerte vibration',
+    _Notif(
+        '2',
+        Icons.vibration,
+        const Color(0xFF6C5CE7),
+        'Alerte vibration',
         'Vos alertes par vibration et flash lumineux sont activées.',
         'Il y a 2 jours'),
-    _Notif('3', Icons.sign_language, const Color(0xFFFF6B57), 'Nouvelle vidéo',
+    _Notif(
+        '3',
+        Icons.sign_language,
+        const Color(0xFFFF6B57),
+        'Nouvelle vidéo',
         'Une nouvelle vidéo en langue des signes a été publiée près de chez vous.',
         'Il y a 3 jours'),
-    _Notif('4', Icons.campaign_rounded, const Color(0xFFF59E0B), 'Conseil',
+    _Notif(
+        '4',
+        Icons.campaign_rounded,
+        const Color(0xFFF59E0B),
+        'Conseil',
         'Ajoutez un contact d\'urgence pour pouvoir le prévenir en un seul appui.',
-        'Il y a 5 jours', read: true),
+        'Il y a 5 jours',
+        read: true),
   ];
 
-  final _listKey = GlobalKey<AnimatedListState>();
+  var _listKey = GlobalKey<AnimatedListState>();
+  int _listGeneration = 0;
 
-  void _remove(int index) {
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    try {
+      final data = await const SeraAppApi().notifications();
+      final notifications = data['notifications'];
+      if (!mounted || notifications is! List) return;
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(notifications.whereType<Map>().map((item) {
+            final title = item['title']?.toString() ?? '';
+            final kind = item['kind']?.toString() ?? '';
+            final lower = title.toLowerCase();
+            final icon = kind == 'vibration' || lower.contains('alerte')
+                ? Icons.vibration
+                : kind == 'video' || lower.contains('vid')
+                    ? Icons.sign_language
+                    : kind == 'tip' || lower.contains('conseil')
+                        ? Icons.campaign_rounded
+                        : Icons.system_update_alt_rounded;
+            final color = kind == 'vibration' || lower.contains('alerte')
+                ? const Color(0xFF6C5CE7)
+                : kind == 'video' || lower.contains('vid')
+                    ? const Color(0xFFFF6B57)
+                    : kind == 'tip' || lower.contains('conseil')
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFF22C58B);
+            return _Notif(
+              item['id']?.toString() ?? '',
+              icon,
+              color,
+              title,
+              item['message']?.toString() ?? '',
+              item['time']?.toString() ?? '',
+              read: item['read'] == true,
+            );
+          }));
+        _listGeneration++;
+        _listKey = GlobalKey<AnimatedListState>();
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _remove(int index) async {
     final removed = _items.removeAt(index);
     _listKey.currentState?.removeItem(
       index,
@@ -52,13 +119,22 @@ class _NotificationScreenState extends State<NotificationScreen> {
       duration: const Duration(milliseconds: 300),
     );
     setState(() {});
+    try {
+      await const SeraAppApi().notificationDelete(removed.id);
+    } catch (_) {}
   }
 
-  void _onMenu(int index, String action) {
+  Future<void> _onMenu(int index, String action) async {
     if (action == 'read') {
       setState(() => _items[index].read = !_items[index].read);
+      try {
+        await const SeraAppApi().notificationUpdate(
+          id: _items[index].id,
+          read: _items[index].read,
+        );
+      } catch (_) {}
     } else {
-      _remove(index);
+      await _remove(index);
     }
   }
 
@@ -84,20 +160,23 @@ class _NotificationScreenState extends State<NotificationScreen> {
       ),
       body: _items.isEmpty
           ? const _Empty()
-          : AnimatedList(
-              key: _listKey,
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 24),
-              initialItemCount: _items.length,
-              itemBuilder: (ctx, i, anim) {
-                if (i >= _items.length) return const SizedBox.shrink();
-                return _Appear(
-                  index: i,
-                  child: _NotifTile(
-                    item: _items[i],
-                    onMenu: (a) => _onMenu(i, a),
-                  ),
-                );
-              },
+          : KeyedSubtree(
+              key: ValueKey(_listGeneration),
+              child: AnimatedList(
+                key: _listKey,
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 24),
+                initialItemCount: _items.length,
+                itemBuilder: (ctx, i, anim) {
+                  if (i >= _items.length) return const SizedBox.shrink();
+                  return _Appear(
+                    index: i,
+                    child: _NotifTile(
+                      item: _items[i],
+                      onMenu: (a) => _onMenu(i, a),
+                    ),
+                  );
+                },
+              ),
             ),
     );
   }
@@ -177,7 +256,8 @@ class _NotifTile extends StatelessWidget {
             itemBuilder: (_) => [
               PopupMenuItem(
                   value: 'read',
-                  child: Text(item.read ? 'Marquer non lu' : 'Marquer comme lu')),
+                  child:
+                      Text(item.read ? 'Marquer non lu' : 'Marquer comme lu')),
               const PopupMenuItem(value: 'delete', child: Text('Supprimer')),
             ],
           ),
@@ -215,7 +295,8 @@ class _Empty extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.notifications_off_outlined, size: 64, color: Colors.black26),
+          Icon(Icons.notifications_off_outlined,
+              size: 64, color: Colors.black26),
           SizedBox(height: 8),
           Text('Aucune notification', style: TextStyle(color: _grey)),
         ],

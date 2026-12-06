@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:sera/screens/home_screen.dart';
 
+import '../services/sera_app_api.dart';
+import '../services/sera_auth_api.dart';
+import 'home_screen.dart';
 
 const String kLogoAsset = 'assets/images/logo_S.png';
 const String kHeroImageAsset = 'assets/images/about_image.png';
@@ -652,15 +655,15 @@ class _SeraBackdropState extends State<SeraBackdrop>
               ),
               Align(
                 alignment: Alignment(-0.9 + math.sin(a) * 0.25, -0.85),
-                child: _Blob(size: 220, alpha: 0.10),
+                child: const _Blob(size: 220, alpha: 0.10),
               ),
               Align(
                 alignment: Alignment(0.95 + math.cos(a) * 0.15, -0.55),
-                child: _Blob(size: 150, alpha: 0.08),
+                child: const _Blob(size: 150, alpha: 0.08),
               ),
               Align(
                 alignment: Alignment(0.2 + math.sin(a + 2) * 0.3, -0.95),
-                child: _Blob(size: 90, alpha: 0.12),
+                child: const _Blob(size: 90, alpha: 0.12),
               ),
             ],
           ),
@@ -1282,15 +1285,26 @@ class _LoginScreenState extends State<LoginScreen> {
     HapticFeedback.lightImpact();
     setState(() => _loading = true);
 
-    // TODO : remplacer par l'appel réel à l'API d'authentification.
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
-
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (widget.onSuccess != null) {
-      widget.onSuccess!();
-    } else {
-      Navigator.of(context).pushReplacement(seraRoute(const HomeScreen()));
+    try {
+      await const SeraAuthApi().login(
+        email: _email.text.trim(),
+        password: _password.text,
+      );
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (widget.onSuccess != null) {
+        widget.onSuccess!();
+      } else {
+        Navigator.of(context).pushReplacement(seraRoute(const HomeScreen()));
+      }
+    } on SeraApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      seraSnack(context, error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      seraSnack(context, 'Tsy afaka mifandray amin’ny serveur.');
     }
   }
 
@@ -1300,6 +1314,84 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       Navigator.of(context).pushReplacement(seraRoute(const SignUpScreen()));
     }
+  }
+
+  Future<void> _forgotPassword() async {
+    final emailCtrl = TextEditingController(text: _email.text.trim());
+    final codeCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    var stepReset = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('Fanavaozana teny miafina'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Adiresy mailaka'),
+              ),
+              if (stepReset) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: codeCtrl,
+                  decoration: const InputDecoration(labelText: 'Kaody fanamarinana'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: passCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Teny miafina vaovao'),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Ajanony'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                try {
+                  if (!stepReset) {
+                    final res = await const SeraAuthApi().forgotPassword(
+                      email: emailCtrl.text.trim(),
+                    );
+                    if (!ctx.mounted) return;
+                    if (res['resetCode'] is String) {
+                      codeCtrl.text = res['resetCode'] as String;
+                    }
+                    setDialog(() => stepReset = true);
+                    if (mounted) {
+                      seraSnack(context, res['message']?.toString() ?? 'Kaody nalefa.');
+                    }
+                  } else {
+                    final res = await const SeraAuthApi().forgotPassword(
+                      email: emailCtrl.text.trim(),
+                      code: codeCtrl.text.trim(),
+                      newPassword: passCtrl.text,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) {
+                      seraSnack(context, res['message']?.toString() ?? 'Voaova ny teny miafina.');
+                    }
+                  }
+                } on SeraApiException catch (e) {
+                  if (mounted) seraSnack(context, e.message);
+                } catch (_) {
+                  if (mounted) seraSnack(context, 'Tsy afaka mifandray amin’ny serveur.');
+                }
+              },
+              child: Text(stepReset ? 'Ovay' : 'Alefaso'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -1345,10 +1437,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () => seraSnack(
-                    context,
-                    'Fanavaozana ny teny miafina: tsy ho ela.',
-                  ),
+                  onPressed: _forgotPassword,
                   child: const Text(
                     'Hadino ny teny miafina?',
                     style: TextStyle(
@@ -1475,16 +1564,29 @@ class _SignUpScreenState extends State<SignUpScreen> {
     HapticFeedback.lightImpact();
     setState(() => _loading = true);
 
-    // TODO : remplacer par l'appel réel à l'API d'inscription.
-    await Future<void>.delayed(const Duration(milliseconds: 1600));
-
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (widget.onSuccess != null) {
-      widget.onSuccess!();
-    } else {
-      seraSnack(context, 'Voaforona soa aman-tsara ny kaontinao!');
-      _goLogin();
+    try {
+      await const SeraAuthApi().register(
+        name: _name.text.trim(),
+        email: _email.text.trim(),
+        phone: _phone.text,
+        password: _password.text,
+      );
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (widget.onSuccess != null) {
+        widget.onSuccess!();
+      } else {
+        seraSnack(context, 'Voaforona soa aman-tsara ny kaontinao!');
+        _goLogin();
+      }
+    } on SeraApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      seraSnack(context, error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      seraSnack(context, 'Tsy afaka mifandray amin’ny serveur.');
     }
   }
 
@@ -1793,8 +1895,8 @@ class AboutScreen extends StatelessWidget {
           SeraStagger(
             animation: anim,
             index: 0,
-            child: Text.rich(
-              const TextSpan(
+            child: const Text.rich(
+              TextSpan(
                 style: TextStyle(color: kSeraInk, fontSize: 15, height: 1.55),
                 children: [
                   TextSpan(
@@ -2060,6 +2162,31 @@ class _PulseHeroState extends State<_PulseHero>
 class SeraEntry extends StatelessWidget {
   const SeraEntry({super.key});
 
+  Future<void> _showTerms(BuildContext context) async {
+    String title = 'Fepetra fampiasana';
+    String body =
+        'Amin’ny fanohizana, manaiky ny Fepetra fampiasana sy ny Politikan’ny fiainana manokana ianao.';
+    try {
+      final about = await const SeraAppApi().about();
+      if (about['termsTitle'] is String) title = about['termsTitle'] as String;
+      if (about['termsBody'] is String) body = about['termsBody'] as String;
+    } catch (_) {}
+    if (!context.mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(child: Text(body)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hidio'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return WelcomeScreen(
@@ -2069,6 +2196,7 @@ class SeraEntry extends StatelessWidget {
           Navigator.of(context).push(seraRoute(const SignUpScreen())),
       onMiditra: () =>
           Navigator.of(context).push(seraRoute(const LoginScreen())),
+      onTerms: () => _showTerms(context),
     );
   }
 }

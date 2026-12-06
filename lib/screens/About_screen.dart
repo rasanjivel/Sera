@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'welcome_screen.dart';
 
@@ -53,8 +53,8 @@ class AboutScreen extends StatelessWidget {
           SeraStagger(
             animation: anim,
             index: 0,
-            child: Text.rich(
-              const TextSpan(
+            child: const Text.rich(
+              TextSpan(
                 style: TextStyle(color: kSeraInk, fontSize: 15, height: 1.55),
                 children: [
                   TextSpan(

@@ -1,9 +1,10 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../services/sera_app_api.dart';
 import 'alert_screen.dart';
 import 'conversation_screen.dart';
 import 'notification_screen.dart';
@@ -184,6 +185,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   String _filter = 'Rehetra';
   int _nav = 0;
   final Set<int> _fav = {};
+  bool _hasUnreadNotifications = true;
   bool _precached = false;
 
   @override
@@ -201,6 +203,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(seconds: 12),
     )..repeat();
+    _loadHomeData();
+  }
+
+  Future<void> _loadHomeData() async {
+    try {
+      final data = await const SeraAppApi().features();
+      if (!mounted) return;
+      final favs = data['favorites'];
+      final unread = data['unreadNotifications'];
+      setState(() {
+        if (favs is List) {
+          _fav
+            ..clear()
+            ..addAll(favs.whereType<num>().map((e) => e.toInt()));
+        }
+        if (unread is num) {
+          _hasUnreadNotifications = unread.toInt() > 0;
+        }
+      });
+    } catch (_) {}
   }
 
   @override
@@ -257,11 +279,22 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     Navigator.of(context).push(_route(_features[i].page));
   }
 
-  void _toggleFav(int i) {
+  Future<void> _toggleFav(int i) async {
     HapticFeedback.lightImpact();
     setState(() {
       if (!_fav.remove(i)) _fav.add(i);
     });
+    try {
+      final data = await const SeraAppApi().favorites(featureId: i);
+      final favs = data['favorites'];
+      if (mounted && favs is List) {
+        setState(() {
+          _fav
+            ..clear()
+            ..addAll(favs.whereType<num>().map((e) => e.toInt()));
+        });
+      }
+    } catch (_) {}
   }
 
   void _setFilter(String f) {
@@ -315,8 +348,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       _reveal(
                         _topIn,
                         _TopBar(
-                          onNotifications: () => Navigator.of(context)
-                              .push(_route(const NotificationScreen())),
+                          hasUnread: _hasUnreadNotifications,
+                          onNotifications: () async {
+                            await Navigator.of(context)
+                                .push(_route(const NotificationScreen()));
+                            _loadHomeData();
+                          },
                           onSettings: () => Navigator.of(context)
                               .push(_route(const ParametreScreen())),
                         ),
@@ -541,10 +578,15 @@ class _SoftBackdrop extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.onNotifications, required this.onSettings});
+  const _TopBar({
+    required this.onNotifications,
+    required this.onSettings,
+    this.hasUnread = true,
+  });
 
   final VoidCallback onNotifications;
   final VoidCallback onSettings;
+  final bool hasUnread;
 
   @override
   Widget build(BuildContext context) {
@@ -557,7 +599,7 @@ class _TopBar extends StatelessWidget {
           _CircleBtn(
             icon: Icons.notifications_none_rounded,
             label: 'Notifications',
-            dot: true,
+            dot: hasUnread,
             onTap: onNotifications,
           ),
           const SizedBox(width: 10),
