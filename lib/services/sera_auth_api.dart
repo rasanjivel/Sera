@@ -30,6 +30,10 @@ class SeraAuthApi {
   const SeraAuthApi();
 
   String get baseUrl {
+    const configuredUrl = String.fromEnvironment('SERA_API_BASE_URL');
+    if (configuredUrl.isNotEmpty) {
+      return configuredUrl.replaceAll(RegExp(r'/+$'), '');
+    }
     if (kIsWeb) return 'http://localhost:8080';
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8080';

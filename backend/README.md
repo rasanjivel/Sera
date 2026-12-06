@@ -105,3 +105,49 @@ Tous les etats sont conserves en memoire. Les donnees reviennent aux valeurs ini
 | Lecture pictogramme | POST | `/api/visual` | Enregistrer l'action de synthese vocale |
 
 Les mutations acceptent du JSON avec `Content-Type: application/json`. L'origine web locale est autorisee par les en-tetes CORS des routes.
+
+## Déploiement Docker
+
+Depuis la racine du dépôt :
+
+```bash
+docker build -t sera-backend ./backend
+docker run --rm -p 8080:8080 -e PORT=8080 sera-backend
+```
+
+Le service écoute sur toutes les interfaces et utilise la variable `PORT` fournie par l'hébergeur. Vérifiez-le avec:
+
+```bash
+curl https://<adresse-publique>/api/health
+```
+
+Une plateforme Docker peut utiliser `backend/Dockerfile` comme Dockerfile de l'application.
+
+## Déployer sur Render
+
+Le fichier `render.yaml` à la racine du dépôt crée automatiquement le service Docker `sera-backend`:
+
+1. Poussez les changements sur GitHub.
+2. Dans Render, ouvrez **Blueprints** puis **New Blueprint Instance**.
+3. Sélectionnez le dépôt `rasanjivel/Sera`.
+4. Validez le Blueprint et attendez que `/api/health` réponde.
+5. Copiez l'URL HTTPS Render, par exemple `https://sera-backend.onrender.com`.
+
+Render fournit automatiquement la variable `PORT` au conteneur.
+
+## Relier le frontend au backend déployé
+
+Construisez le frontend avec l'adresse HTTPS publique du backend:
+
+```bash
+flutter build web --dart-define=SERA_API_BASE_URL=https://<adresse-publique>
+flutter build apk --dart-define=SERA_API_BASE_URL=https://<adresse-publique>
+```
+
+Pour Linux:
+
+```bash
+flutter build linux --dart-define=SERA_API_BASE_URL=https://<adresse-publique>
+```
+
+Sans `SERA_API_BASE_URL`, le frontend continue d'utiliser `localhost` ou `10.0.2.2` pour le développement local.
