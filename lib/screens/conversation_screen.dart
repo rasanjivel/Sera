@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+
+import '../services/sera_app_api.dart';
 
 // ---------- Couleurs ----------
 
@@ -93,8 +96,8 @@ class _ConversationScreenState extends State<ConversationScreen>
   // Le volume ne redessine que le micro, pas tout l'écran.
   final _level = ValueNotifier<double>(0);
 
-  late final AnimationController _anim = AnimationController(
-      vsync: this, duration: const Duration(seconds: 4));
+  late final AnimationController _anim =
+      AnimationController(vsync: this, duration: const Duration(seconds: 4));
 
   Timer? _restart;
   List<LocaleName> _locales = [];
@@ -107,14 +110,56 @@ class _ConversationScreenState extends State<ConversationScreen>
   int _session = 0; // ignore les résultats d'une ancienne écoute
   double _fontSize = 28;
   double _minLevel = 0, _maxLevel = 1;
+  double _voiceSpeed = 0.5;
+  bool _voiceOn = true;
 
   @override
   void initState() {
     super.initState();
     _init();
+    _loadHistoryAndSettings();
+  }
+
+  Future<void> _loadHistoryAndSettings() async {
+    try {
+      final results = await Future.wait([
+        const SeraAppApi().conversationMessages(),
+        const SeraAppApi().settings(),
+      ]);
+      if (!mounted) return;
+      final convData = results[0];
+      final settingsData = results[1];
+      setState(() {
+        final messages = convData['messages'];
+        if (messages is List && _msgs.isEmpty) {
+          _msgs.addAll(messages.whereType<Map>().map((m) => _Msg(
+                m['text']?.toString() ?? '',
+                m['spoken'] == true,
+              )));
+        }
+        if (settingsData['voiceSpeed'] is num) {
+          _voiceSpeed = (settingsData['voiceSpeed'] as num).toDouble();
+        }
+        if (settingsData['voiceOn'] is bool) {
+          _voiceOn = settingsData['voiceOn'] as bool;
+        }
+        if (settingsData['language'] is String) {
+          final l = settingsData['language'] as String;
+          if (l == 'Malagasy') _lang = _Lang.mg;
+          if (l == 'English') _lang = _Lang.en;
+          if (l == 'Français') _lang = _Lang.fr;
+        }
+      });
+    } catch (_) {}
   }
 
   Future<void> _init() async {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.linux) {
+      _ready = false;
+      if (mounted) setState(() {});
+      return;
+    }
+
     try {
       _ready = await _stt.initialize(
         onStatus: (s) {
@@ -134,7 +179,9 @@ class _ConversationScreenState extends State<ConversationScreen>
         },
       );
       if (_ready) _locales = await _stt.locales();
-      await _tts.awaitSpeakCompletion(true);
+      if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
+        await _tts.awaitSpeakCompletion(true);
+      }
     } catch (e) {
       debugPrint('Initialisation vocale : $e');
     }
@@ -225,7 +272,15 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   void _commitPartial() {
     final t = _partial.trim();
-    if (t.isNotEmpty) _msgs.add(_Msg(t, false));
+    if (t.isNotEmpty) {
+      _msgs.add(_Msg(t, false));
+      const SeraAppApi()
+          .conversationMessages(
+            text: t,
+            language: _lang.code,
+          )
+          .catchError((_) => <String, dynamic>{});
+    }
     _partial = '';
   }
 
@@ -242,6 +297,22 @@ class _ConversationScreenState extends State<ConversationScreen>
   Future<void> _speak() async {
     final t = _ctrl.text.trim();
     if (t.isEmpty || _speaking) return;
+    if (!_voiceOn || kIsWeb || defaultTargetPlatform == TargetPlatform.linux) {
+      try {
+        await const SeraAppApi().conversationMessages(
+          text: t,
+          language: _lang.code,
+          spoken: true,
+        );
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _msgs.add(_Msg(t, true));
+        _typing = false;
+      });
+      _ctrl.clear();
+      return;
+    }
     final resume = _listening;
     _speaking = true; // évite que le micro transcrive la voix de synthèse
     try {
@@ -258,9 +329,18 @@ class _ConversationScreenState extends State<ConversationScreen>
       });
       _ctrl.clear();
 
+      const SeraAppApi()
+          .conversationMessages(
+            text: t,
+            language: _lang.code,
+            spoken: true,
+          )
+          .catchError((_) => <String, dynamic>{});
+
       final available = await _tts.isLanguageAvailable(_lang.tag);
       if (available == true) {
         await _tts.setLanguage(_lang.tag);
+        await _tts.setSpeechRate(_voiceSpeed);
         await _tts.speak(t);
       } else {
         _snack(_lang.noTts);
@@ -293,6 +373,9 @@ class _ConversationScreenState extends State<ConversationScreen>
       _msgs.clear();
       _partial = '';
     });
+    try {
+      await const SeraAppApi().conversationMessages(clear: true);
+    } catch (_) {}
     if (_listening) {
       _session++;
       await _stt.cancel();
@@ -312,7 +395,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     _restart?.cancel();
     _session++;
     _stt.cancel();
-    _tts.stop();
+    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
+      _tts.stop();
+    }
     _anim.dispose();
     _level.dispose();
     _ctrl.dispose();

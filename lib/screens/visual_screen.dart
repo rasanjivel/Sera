@@ -1,5 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+
+import '../services/sera_app_api.dart';
 
 // ───────────────────────── Données ─────────────────────────
 
@@ -175,14 +178,71 @@ class _VisualScreenState extends State<VisualScreen> {
   String? _speaking;
   String? _mgCode;
   bool _warnedMg = false;
+  double _voiceSpeed = 0.45;
+  bool _voiceOn = true;
+  List<_P> _remotePhrases = List<_P>.from(_phrases);
+
+  static final Map<String, IconData> _iconByFr = {
+    for (final p in _phrases) p.fr: p.icon,
+  };
 
   @override
   void initState() {
     super.initState();
-    _tts.setSpeechRate(0.45);
-    _tts.setCompletionHandler(_endSpeak);
-    _tts.setCancelHandler(_endSpeak);
-    _tts.setErrorHandler((_) => _endSpeak());
+    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
+      _tts.setSpeechRate(_voiceSpeed);
+      _tts.setCompletionHandler(_endSpeak);
+      _tts.setCancelHandler(_endSpeak);
+      _tts.setErrorHandler((_) => _endSpeak());
+    }
+    _loadInitial();
+  }
+
+  Future<void> _loadInitial() async {
+    try {
+      final results = await Future.wait([
+        const SeraAppApi().visualPhrases(),
+        const SeraAppApi().settings(),
+      ]);
+      if (!mounted) return;
+      final visualData = results[0];
+      final settingsData = results[1];
+      _applyServerPhrases(visualData['phrases']);
+      if (settingsData['voiceSpeed'] is num) {
+        _voiceSpeed = (settingsData['voiceSpeed'] as num).toDouble();
+        if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
+          await _tts.setSpeechRate(_voiceSpeed);
+        }
+      }
+      if (settingsData['voiceOn'] is bool) {
+        _voiceOn = settingsData['voiceOn'] as bool;
+      }
+    } catch (_) {}
+  }
+
+  void _applyServerPhrases(Object? raw) {
+    if (raw is! List) return;
+    final parsed = <_P>[];
+    for (final item in raw.whereType<Map>()) {
+      final fr = item['fr']?.toString() ?? '';
+      final mg = item['mg']?.toString() ?? '';
+      final cat = item['cat']?.toString() ?? 'hello';
+      if (fr.isEmpty) continue;
+      final icon = _iconByFr[fr] ?? _catOf(cat).icon;
+      parsed.add(_P(fr, mg, icon, cat));
+    }
+    if (!mounted) return;
+    setState(() => _remotePhrases = parsed);
+  }
+
+  Future<void> _fetchFilteredFromBackend() async {
+    try {
+      final data = await const SeraAppApi().visualPhrases(
+        query: _query.trim(),
+        category: _cat,
+      );
+      _applyServerPhrases(data['phrases']);
+    } catch (_) {}
   }
 
   void _endSpeak() {
@@ -201,6 +261,12 @@ class _VisualScreenState extends State<VisualScreen> {
   }
 
   Future<void> _speak(String text, String lang) async {
+    if (!_voiceOn || kIsWeb || defaultTargetPlatform == TargetPlatform.linux) {
+      try {
+        await const SeraAppApi().visualSpeech(text, lang);
+      } catch (_) {}
+      return;
+    }
     String code = 'fr-FR';
     if (lang == 'mg') {
       code = await _resolveMg();
@@ -214,8 +280,12 @@ class _VisualScreenState extends State<VisualScreen> {
     }
     await _tts.stop();
     await _tts.setLanguage(code);
+    await _tts.setSpeechRate(_voiceSpeed);
     if (mounted) setState(() => _speaking = text);
     await _tts.speak(text);
+    try {
+      await const SeraAppApi().visualSpeech(text, lang);
+    } catch (_) {}
   }
 
   void _say(_P p, [String? lang]) {
@@ -225,7 +295,7 @@ class _VisualScreenState extends State<VisualScreen> {
 
   List<_P> get _filtered {
     final q = _norm(_query.trim());
-    return _phrases.where((p) {
+    return _remotePhrases.where((p) {
       final okCat = _cat == 'all' || p.cat == _cat;
       final okQ =
           q.isEmpty || _norm(p.fr).contains(q) || _norm(p.mg).contains(q);
@@ -258,7 +328,9 @@ class _VisualScreenState extends State<VisualScreen> {
 
   @override
   void dispose() {
-    _tts.stop();
+    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.linux) {
+      _tts.stop();
+    }
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -364,7 +436,10 @@ class _VisualScreenState extends State<VisualScreen> {
         ),
         child: TextField(
           controller: _searchCtrl,
-          onChanged: (v) => setState(() => _query = v),
+          onChanged: (v) {
+            setState(() => _query = v);
+            _fetchFilteredFromBackend();
+          },
           decoration: InputDecoration(
             hintText: 'Rechercher un mot (français ou malagasy)…',
             hintStyle: const TextStyle(fontSize: 14, color: Colors.black38),
@@ -377,10 +452,13 @@ class _VisualScreenState extends State<VisualScreen> {
                   : IconButton(
                       key: const ValueKey('b'),
                       icon: const Icon(Icons.close_rounded),
-                      onPressed: () => setState(() {
-                        _query = '';
-                        _searchCtrl.clear();
-                      }),
+                      onPressed: () {
+                        setState(() {
+                          _query = '';
+                          _searchCtrl.clear();
+                        });
+                        _fetchFilteredFromBackend();
+                      },
                     ),
             ),
             border: InputBorder.none,
@@ -407,7 +485,10 @@ class _VisualScreenState extends State<VisualScreen> {
           final c = items[i];
           final sel = _cat == c.id;
           return GestureDetector(
-            onTap: () => setState(() => _cat = c.id),
+            onTap: () {
+              setState(() => _cat = c.id);
+              _fetchFilteredFromBackend();
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutCubic,
@@ -807,17 +888,17 @@ class _Pressable extends StatefulWidget {
 }
 
 class _PressableState extends State<_Pressable> {
-  bool _down = false;
+  bool down = false;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown: (_) => setState(() => _down = true),
-      onTapUp: (_) => setState(() => _down = false),
-      onTapCancel: () => setState(() => _down = false),
+      onTapDown: (_) => setState(() => down = true),
+      onTapUp: (_) => setState(() => down = false),
+      onTapCancel: () => setState(() => down = false),
       onTap: widget.onTap,
       child: AnimatedScale(
-        scale: _down ? .97 : 1,
+        scale: down ? .97 : 1,
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         child: widget.child,
